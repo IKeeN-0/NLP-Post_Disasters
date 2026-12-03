@@ -1,0 +1,26 @@
+# Data Processing & Machine Learning
+pandas
+numpy
+scipy
+scikit-learn
+joblib
+
+# RAG, Embeddings & Vector Database
+langchain
+langchain-community
+langchain-core
+langchain-text-splitters
+sentence-transformers
+faiss-cpu
+pypdf
+
+# Google Gemini API (LLM & Multimodal OCR)
+google-genai
+langchain-google-genai
+
+# Web UI
+gradio
+
+# Environment & Notebook
+python-dotenv
+ipykernel
