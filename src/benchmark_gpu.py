@@ -152,8 +152,14 @@ def run_minilm_xgboost_experiment(splits: dict) -> dict:
     }
 
 
-def run_xlmr_experiment(splits: dict, checkpoint_dir: Path) -> dict:
-    """Experiment B: Fine-tuned xlm-roberta-base on RTX 4060 Ti (BF16)."""
+def run_xlmr_experiment(
+    splits: dict,
+    checkpoint_dir: Path,
+    epochs: int = 2,
+    batch_size: int = 64,
+    max_length: int = 96,
+) -> dict:
+    """Experiment B: Fine-tuned xlm-roberta-base on GPU (auto BF16/FP16 + dynamic padding)."""
     from torch.utils.data import DataLoader, Dataset
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
@@ -166,29 +172,48 @@ def run_xlmr_experiment(splits: dict, checkpoint_dir: Path) -> dict:
     precision_label = "BF16" if use_bf16 else "FP16"
     scaler = torch.amp.GradScaler("cuda", enabled=not use_bf16)
     model_id = "xlm-roberta-base"
-    logger.info("Experiment B: Fine-tuning %s on %s (%s)...", model_id, torch.cuda.get_device_name(0), precision_label)
+    print(
+        f"[Experiment B] Fine-tuning {model_id} on {torch.cuda.get_device_name(0)} "
+        f"({precision_label}, epochs={epochs}, batch_size={batch_size}, max_length={max_length})...",
+        flush=True,
+    )
 
     tokenizer = AutoTokenizer.from_pretrained(model_id)
 
     class TextDataset(Dataset):
         def __init__(self, texts: list[str], labels: list[int] | None = None):
-            self.encodings = tokenizer(
-                texts,
-                truncation=True,
-                padding="max_length",
-                max_length=128,
-                return_tensors="pt",
-            )
+            self.texts = texts
             self.labels = labels
 
         def __len__(self):
-            return self.encodings["input_ids"].size(0)
+            return len(self.texts)
 
         def __getitem__(self, idx):
-            item = {k: v[idx] for k, v in self.encodings.items()}
             if self.labels is not None:
-                item["labels"] = torch.tensor(self.labels[idx], dtype=torch.long)
-            return item
+                return self.texts[idx], self.labels[idx]
+            return self.texts[idx]
+
+    def collate_train(batch):
+        texts_b, labels_b = zip(*batch)
+        enc = tokenizer(
+            list(texts_b),
+            truncation=True,
+            padding=True,
+            max_length=max_length,
+            return_tensors="pt",
+        )
+        enc["labels"] = torch.tensor(labels_b, dtype=torch.long)
+        return enc
+
+    def collate_eval(batch):
+        enc = tokenizer(
+            list(batch),
+            truncation=True,
+            padding=True,
+            max_length=max_length,
+            return_tensors="pt",
+        )
+        return enc
 
     train_texts = splits["train"]["text"].fillna("").astype(str).tolist()
     dev_texts = splits["dev"]["text"].fillna("").astype(str).tolist()
@@ -203,8 +228,22 @@ def run_xlmr_experiment(splits: dict, checkpoint_dir: Path) -> dict:
     y_test_en = [LABEL_TO_ID[y] for y in splits["test_en"]["severity"]]
     y_test_th = [LABEL_TO_ID[y] for y in splits["test_th"]["severity"]]
 
-    train_loader = DataLoader(TextDataset(train_texts, y_train), batch_size=32, shuffle=True, pin_memory=True)
-    dev_loader = DataLoader(TextDataset(dev_texts, y_dev), batch_size=64, shuffle=False, pin_memory=True)
+    train_loader = DataLoader(
+        TextDataset(train_texts, y_train),
+        batch_size=batch_size,
+        shuffle=True,
+        pin_memory=True,
+        num_workers=2,
+        collate_fn=collate_train,
+    )
+    dev_loader = DataLoader(
+        TextDataset(dev_texts),
+        batch_size=batch_size * 2,
+        shuffle=False,
+        pin_memory=True,
+        num_workers=2,
+        collate_fn=collate_eval,
+    )
 
     counts = np.bincount(y_train, minlength=len(LABELS))
     weights = len(y_train) / (len(LABELS) * np.maximum(counts, 1))
@@ -214,25 +253,28 @@ def run_xlmr_experiment(splits: dict, checkpoint_dir: Path) -> dict:
     model = AutoModelForSequenceClassification.from_pretrained(model_id, num_labels=len(LABELS)).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=2e-5, weight_decay=0.01)
 
-    def predict_loader(loader) -> np.ndarray:
-        model.eval()
+    def predict_loader(loader, active_model) -> np.ndarray:
+        active_model.eval()
         preds = []
         with torch.no_grad():
             for batch in loader:
                 input_ids = batch["input_ids"].to(device, non_blocking=True)
                 attention_mask = batch["attention_mask"].to(device, non_blocking=True)
                 with torch.amp.autocast("cuda", dtype=amp_dtype):
-                    logits = model(input_ids=input_ids, attention_mask=attention_mask).logits
+                    logits = active_model(input_ids=input_ids, attention_mask=attention_mask).logits
                 preds.append(logits.argmax(dim=-1).cpu().numpy())
         return np.concatenate(preds)
 
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
     best_dev_f1 = -1.0
+    total_steps = len(train_loader)
     t0 = time.perf_counter()
 
-    for epoch in range(1, 3):
+    for epoch in range(1, epochs + 1):
         model.train()
-        for batch in train_loader:
+        ep_t0 = time.perf_counter()
+        running_loss = 0.0
+        for step, batch in enumerate(train_loader, start=1):
             optimizer.zero_grad(set_to_none=True)
             input_ids = batch["input_ids"].to(device, non_blocking=True)
             attention_mask = batch["attention_mask"].to(device, non_blocking=True)
@@ -243,10 +285,23 @@ def run_xlmr_experiment(splits: dict, checkpoint_dir: Path) -> dict:
             scaler.scale(loss).backward()
             scaler.step(optimizer)
             scaler.update()
+            running_loss += float(loss.item())
 
-        dev_pred = predict_loader(dev_loader)
+            if step % 200 == 0 or step == total_steps:
+                elapsed = time.perf_counter() - ep_t0
+                eta = (elapsed / step) * (total_steps - step)
+                print(
+                    f"  Epoch {epoch}/{epochs} | Step {step}/{total_steps} ({step/total_steps*100:.1f}%) "
+                    f"| loss={running_loss/step:.4f} | elapsed={elapsed:.0f}s | ETA={eta:.0f}s",
+                    flush=True,
+                )
+
+        dev_pred = predict_loader(dev_loader, model)
         dev_m = _eval_metrics(np.array(y_dev), dev_pred)
-        logger.info("XLM-R Epoch %d | Dev Acc=%.4f, Macro-F1=%.4f", epoch, dev_m["accuracy"], dev_m["macro_f1"])
+        print(
+            f"  [Done] Epoch {epoch}/{epochs} | Dev Acc={dev_m['accuracy']:.4f}, Macro-F1={dev_m['macro_f1']:.4f}",
+            flush=True,
+        )
         if dev_m["macro_f1"] > best_dev_f1:
             best_dev_f1 = dev_m["macro_f1"]
             model.save_pretrained(str(checkpoint_dir))
@@ -258,16 +313,15 @@ def run_xlmr_experiment(splits: dict, checkpoint_dir: Path) -> dict:
     best_model.eval()
 
     def predict_texts(texts: list[str]) -> np.ndarray:
-        loader = DataLoader(TextDataset(texts), batch_size=64, shuffle=False, pin_memory=True)
-        preds = []
-        with torch.no_grad():
-            for batch in loader:
-                input_ids = batch["input_ids"].to(device, non_blocking=True)
-                attention_mask = batch["attention_mask"].to(device, non_blocking=True)
-                with torch.amp.autocast("cuda", dtype=amp_dtype):
-                    logits = best_model(input_ids=input_ids, attention_mask=attention_mask).logits
-                preds.append(logits.argmax(dim=-1).cpu().numpy())
-        return np.concatenate(preds)
+        loader = DataLoader(
+            TextDataset(texts),
+            batch_size=batch_size * 2,
+            shuffle=False,
+            pin_memory=True,
+            num_workers=2,
+            collate_fn=collate_eval,
+        )
+        return predict_loader(loader, best_model)
 
     dev_pred = predict_texts(dev_texts)
     test_pred = predict_texts(test_texts)
@@ -316,6 +370,9 @@ def main() -> None:
         type=Path,
         default=PROJECT_ROOT / "experiments" / "checkpoints" / "xlmr_best",
     )
+    parser.add_argument("--epochs", type=int, default=2)
+    parser.add_argument("--batch-size", type=int, default=64)
+    parser.add_argument("--max-length", type=int, default=96)
     args = parser.parse_args()
 
     if not torch.cuda.is_available():
@@ -324,19 +381,35 @@ def main() -> None:
         )
 
     gpu_name = torch.cuda.get_device_name(0)
-    logger.info("Using GPU: %s", gpu_name)
+    print(f"Using GPU: {gpu_name}", flush=True)
     splits = load_dataset_splits(apply_preprocessing=True)
 
     exp_a = run_minilm_xgboost_experiment(splits)
-    exp_b = run_xlmr_experiment(splits, args.checkpoint_dir)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(
+        json.dumps({"gpu": gpu_name, "experiments": [exp_a]}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    print(
+        f"[Done] Experiment A saved! Test Acc={exp_a['test_combined']['accuracy']:.4f}, "
+        f"Macro-F1={exp_a['test_combined']['macro_f1']:.4f}, Edge={exp_a['edge_20_hits']}/20",
+        flush=True,
+    )
+
+    exp_b = run_xlmr_experiment(
+        splits,
+        args.checkpoint_dir,
+        epochs=args.epochs,
+        batch_size=args.batch_size,
+        max_length=args.max_length,
+    )
 
     results = {
         "gpu": gpu_name,
         "experiments": [exp_a, exp_b],
     }
-    args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
-    logger.info("Saved GPU benchmark results to %s", args.output)
+    print(f"[Done] Saved GPU benchmark results to {args.output}", flush=True)
 
 
 if __name__ == "__main__":
