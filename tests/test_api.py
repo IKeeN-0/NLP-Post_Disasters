@@ -1,0 +1,252 @@
+import json
+import os
+import unittest
+import warnings
+from unittest.mock import MagicMock, patch
+
+os.environ["DISABLE_FAISS_WARMUP"] = "1"
+
+with warnings.catch_warnings():
+    warnings.filterwarnings(
+        "ignore",
+        message="The opentelemetry._logs module is deprecated.*",
+        category=DeprecationWarning,
+    )
+    from fastapi.testclient import TestClient
+    from src.config import MAX_TEXT_LENGTH
+from src.server import app, get_advisor
+
+VALID_TIERS = {"Critical", "High", "Medium", "Low"}
+
+
+class TestDisasterAPI(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._client_cm = TestClient(app)
+        cls.client = cls._client_cm.__enter__()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._client_cm.__exit__(None, None, None)
+
+    def test_root_serves_index_html(self):
+        resp = self.client.get("/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("text/html", resp.headers.get("content-type", ""))
+
+    def test_health_endpoint(self):
+        resp = self.client.get("/api/health")
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data["status"], "ok")
+        for key in (
+            "svm_ready",
+            "faiss_ready",
+            "faiss_loading",
+            "faiss_error",
+            "gemini_configured",
+            "model_name",
+        ):
+            self.assertIn(key, data)
+        self.assertTrue(data["svm_ready"])
+
+    def test_examples_endpoint(self):
+        resp = self.client.get("/api/examples")
+        self.assertEqual(resp.status_code, 200)
+        examples = resp.json()["examples"]
+        self.assertGreaterEqual(len(examples), 7)
+        for ex in examples:
+            self.assertIn(ex["lang"], {"EN", "TH"})
+            self.assertIn(ex["expected_tier"], VALID_TIERS)
+            self.assertTrue(ex["text"])
+
+    def test_classify_en_and_th(self):
+        for text in (
+            "Building collapsed! People are trapped inside and need urgent rescue!",
+            "น้ำท่วมหนักมาก มีผู้ติดค้างอยู่ในบ้าน ต้องการเรืออพยพด่วน",
+        ):
+            resp = self.client.post("/api/classify", json={"text": text})
+            self.assertEqual(resp.status_code, 200)
+            data = resp.json()
+            self.assertIn(data["severity"], VALID_TIERS)
+            self.assertEqual(set(data["probabilities"].keys()), VALID_TIERS)
+            self.assertAlmostEqual(sum(data["probabilities"].values()), 1.0, places=5)
+            self.assertIsInstance(data["emergency_contacts"], list)
+            self.assertIsInstance(data["latency_ms"], int)
+            self.assertEqual(set(data["matched_features"].keys()), {"word", "subword", "total"})
+            self.assertIsInstance(data["low_confidence"], bool)
+
+    def test_classify_empty_and_length_validation(self):
+        self.assertEqual(self.client.post("/api/classify", json={"text": ""}).status_code, 422)
+        self.assertEqual(self.client.post("/api/classify", json={"text": "   "}).status_code, 422)
+        self.assertEqual(
+            self.client.post("/api/classify", json={"text": "a" * (MAX_TEXT_LENGTH + 1)}).status_code,
+            422,
+        )
+
+    def test_analyze_with_mocked_faiss_and_gemini(self):
+        advisor = get_advisor()
+        fake_doc = MagicMock()
+        fake_doc.page_content = "คู่มือรับมือแผ่นดินไหว: ให้อยู่ใต้โต๊ะที่แข็งแรง"
+        fake_doc.metadata = {"source": "manuals/earthquake.pdf", "page": 2}
+        fake_vs = MagicMock()
+        fake_vs.similarity_search.return_value = [fake_doc]
+
+        with (
+            patch.object(advisor, "ensure_index_loaded", return_value=True),
+            patch.object(advisor, "_vector_db", fake_vs),
+            patch.object(advisor, "_ask_gemini", return_value=("1. อพยพออกนอกอาคาร\n2. โทร 1784", True, None)),
+        ):
+            resp = self.client.post(
+                "/api/analyze",
+                json={"text": "Earthquake! Buildings collapsed and people are trapped!", "k": 3},
+            )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertIn(data["severity"], VALID_TIERS)
+        self.assertEqual(set(data["probabilities"].keys()), VALID_TIERS)
+        self.assertTrue(data["gemini_ok"])
+        self.assertIsNone(data["gemini_error"])
+        self.assertEqual(len(data["retrieved_docs"]), 1)
+        self.assertEqual(data["retrieved_docs"][0]["source"], "earthquake.pdf")
+        self.assertEqual(data["retrieved_docs"][0]["page"], 3)
+        self.assertIn("อพยพออกนอกอาคาร", data["advice"])
+
+    def test_analyze_empty_and_bounds_validation(self):
+        self.assertEqual(self.client.post("/api/analyze", json={"text": ""}).status_code, 422)
+        self.assertEqual(self.client.post("/api/analyze", json={"text": "   "}).status_code, 422)
+        self.assertEqual(
+            self.client.post("/api/analyze", json={"text": "a" * (MAX_TEXT_LENGTH + 1)}).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.post("/api/analyze", json={"text": "flood alert", "k": 0}).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.post("/api/analyze", json={"text": "flood alert", "k": 11}).status_code,
+            422,
+        )
+
+    def test_analyze_stream_with_mocked_faiss_and_gemini(self):
+        advisor = get_advisor()
+        fake_doc = MagicMock()
+        fake_doc.page_content = "คู่มือรับมือแผ่นดินไหว: ให้อยู่ใต้โต๊ะที่แข็งแรง"
+        fake_doc.metadata = {"source": "manuals/earthquake.pdf", "page": 2}
+        fake_vs = MagicMock()
+        fake_vs.similarity_search.return_value = [fake_doc]
+
+        with (
+            patch.object(advisor, "ensure_index_loaded", return_value=True),
+            patch.object(advisor, "_vector_db", fake_vs),
+            patch.object(advisor, "_ask_gemini", return_value=("1. อพยพออกนอกอาคาร\n2. โทร 1784", True, None)),
+        ):
+            resp = self.client.post(
+                "/api/analyze/stream",
+                json={"text": "Earthquake! Buildings collapsed and people are trapped!", "k": 3},
+            )
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("text/event-stream", resp.headers.get("content-type", ""))
+        events = [
+            json.loads(line[len("data: "):])
+            for line in resp.text.splitlines()
+            if line.startswith("data: ")
+        ]
+        self.assertEqual([e["stage"] for e in events], ["svm", "faiss", "done"])
+        self.assertIn(events[0]["severity"], VALID_TIERS)
+        self.assertAlmostEqual(sum(events[0]["probabilities"].values()), 1.0, places=5)
+        self.assertTrue(events[1]["faiss_ok"])
+        self.assertEqual(events[1]["retrieved_docs"][0]["source"], "earthquake.pdf")
+        self.assertTrue(events[2]["gemini_ok"])
+        self.assertIn("อพยพออกนอกอาคาร", events[2]["advice"])
+
+    def test_analyze_stream_validation(self):
+        self.assertEqual(self.client.post("/api/analyze/stream", json={"text": ""}).status_code, 422)
+        self.assertEqual(self.client.post("/api/analyze/stream", json={"text": "   "}).status_code, 422)
+        self.assertEqual(
+            self.client.post("/api/analyze/stream", json={"text": "a" * (MAX_TEXT_LENGTH + 1)}).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.post("/api/analyze/stream", json={"text": "flood alert", "k": 0}).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.post("/api/analyze/stream", json={"text": "flood alert", "k": 11}).status_code,
+            422,
+        )
+
+    def test_analyze_and_stream_semantic_severity_override(self):
+        advisor = get_advisor()
+        fake_doc = MagicMock()
+        fake_doc.page_content = "คู่มือรับมือเหตุฉุกเฉิน: อพยพออกจากพื้นที่เสี่ยงทันที"
+        fake_doc.metadata = {"source": "manuals/emergency.pdf", "page": 0}
+        fake_vs = MagicMock()
+        fake_vs.similarity_search.return_value = [fake_doc]
+
+        fenced_json = (
+            "```json\n"
+            '{"verified_severity": "Critical", '
+            '"override_reason": "เหตุอุกกาบาตตกเป็นภัยคุกคามต่อชีวิต", '
+            '"advice": "1. อพยพทันที"}\n'
+            "```"
+        )
+
+        with (
+            patch.object(advisor, "ensure_index_loaded", return_value=True),
+            patch.object(advisor, "_vector_db", fake_vs),
+            patch.object(advisor, "_ask_gemini", return_value=(fenced_json, True, None)),
+        ):
+            resp = self.client.post("/api/analyze", json={"text": "อุกกาบาตตกที่หอไอ่พี", "k": 3})
+            stream_resp = self.client.post(
+                "/api/analyze/stream", json={"text": "อุกกาบาตตกที่หอไอ่พี", "k": 3}
+            )
+
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data["svm_severity"], "Low")
+        self.assertEqual(data["severity"], "Critical")
+        self.assertTrue(data["severity_overridden"])
+        self.assertEqual(data["override_reason"], "เหตุอุกกาบาตตกเป็นภัยคุกคามต่อชีวิต")
+        self.assertEqual(len(data["emergency_contacts"]), 4)
+        self.assertTrue(data["low_confidence"])
+        self.assertEqual(data["matched_features"]["word"], 0)
+        self.assertEqual(data["advice"], "1. อพยพทันที")
+
+        self.assertEqual(stream_resp.status_code, 200)
+        events = [
+            json.loads(line[len("data: "):])
+            for line in stream_resp.text.splitlines()
+            if line.startswith("data: ")
+        ]
+        self.assertEqual([e["stage"] for e in events], ["svm", "faiss", "done"])
+        self.assertTrue(events[0]["low_confidence"])
+        self.assertEqual(events[0]["matched_features"]["word"], 0)
+        self.assertEqual(events[2]["svm_severity"], "Low")
+        self.assertEqual(events[2]["severity"], "Critical")
+        self.assertTrue(events[2]["severity_overridden"])
+        self.assertEqual(len(events[2]["emergency_contacts"]), 4)
+
+    def test_analyze_plain_text_gemini_fallback_resilience(self):
+        advisor = get_advisor()
+        fake_vs = MagicMock()
+        fake_vs.similarity_search.return_value = []
+        plain = "คำแนะนำทั่วไป: ติดตามประกาศจากทางราชการ"
+
+        with (
+            patch.object(advisor, "ensure_index_loaded", return_value=True),
+            patch.object(advisor, "_vector_db", fake_vs),
+            patch.object(advisor, "_ask_gemini", return_value=(plain, True, None)),
+        ):
+            resp = self.client.post("/api/analyze", json={"text": "อุกกาบาตตกที่หอไอ่พี", "k": 3})
+
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data["severity"], data["svm_severity"])
+        self.assertFalse(data["severity_overridden"])
+        self.assertEqual(data["override_reason"], "")
+        self.assertEqual(data["advice"], plain)
+
+
+if __name__ == "__main__":
+    unittest.main()

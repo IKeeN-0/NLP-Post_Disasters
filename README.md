@@ -1,6 +1,6 @@
 # 🚨 NLP-Post_Disasters: ระบบประเมินความรุนแรงโพสต์ภัยพิบัติและแนะนำแนวทางรับมืออัจฉริยะ
 
-โปรเจกต์ด้านการประมวลผลภาษาธรรมชาติ (Natural Language Processing: NLP) สำหรับวิเคราะห์ข้อความหรือโพสต์รายงานสถานการณ์ภัยพิบัติ (**รองรับทั้งภาษาไทยและภาษาอังกฤษ**) เพื่อประเมินระดับความรุนแรงของเหตุการณ์โดยอัตโนมัติ พร้อมค้นหาข้อมูลจากคู่มือรับมือภัยพิบัติด้วยเทคนิค **RAG (Retrieval-Augmented Generation)** และสรุปแนวทางปฏิบัติที่เข้าใจง่ายเป็นภาษาไทยผ่าน **Google Gemini** โดยมีหน้าเว็บสำหรับทดลองใช้งานด้วย **Gradio**
+โปรเจกต์ด้านการประมวลผลภาษาธรรมชาติ (Natural Language Processing: NLP) สำหรับวิเคราะห์ข้อความหรือโพสต์รายงานสถานการณ์ภัยพิบัติ (**รองรับทั้งภาษาไทยและภาษาอังกฤษ**) เพื่อประเมินระดับความรุนแรงของเหตุการณ์โดยอัตโนมัติ พร้อมค้นหาข้อมูลจากคู่มือรับมือภัยพิบัติด้วยเทคนิค **RAG (Retrieval-Augmented Generation)** และสรุปแนวทางปฏิบัติที่เข้าใจง่ายเป็นภาษาไทยผ่าน **Google Gemini** โดยมีหน้าเว็บ **Disaster Triage & Advisory Command Center** ที่ให้บริการผ่าน **FastAPI** (และรองรับ **Gradio** ใน Notebook)
 
 ---
 
@@ -22,10 +22,10 @@
 
 3. **สรุปสถานการณ์และแนะนำแนวทางปฏิบัติ (RAG + Google Gemini)**
    - ดึงเนื้อหาที่เกี่ยวข้องจากฐานข้อมูล FAISS (`k=3`) มาประกอบกับระดับความรุนแรงที่ SVM ทำนายได้
-   - ส่งต่อให้ **Google Gemini** (`gemini-3.1-flash-lite`) สรุปสถานการณ์และแนะนำขั้นตอนการเอาตัวรอดเป็นภาษาไทย โดยอ้างอิงจากคู่มือจริงและเน้นความปลอดภัยต่อชีวิตเป็นสำคัญในระดับ `Critical` และ `High`
+   - ส่งต่อให้ **Google Gemini** (`gemini-3.5-flash-lite` โดยค่าเริ่มต้น ปรับเปลี่ยนได้ผ่าน `GEMINI_MODEL` ใน `.env`) สรุปสถานการณ์และแนะนำขั้นตอนการเอาตัวรอดเป็นภาษาไทย โดยอ้างอิงจากคู่มือจริงและเน้นความปลอดภัยต่อชีวิตเป็นสำคัญในระดับ `Critical` และ `High` พร้อมแนบเบอร์โทรฉุกเฉินอัตโนมัติ
 
-4. **ส่วนติดต่อผู้ใช้งาน (Gradio Web UI)**
-   - หน้าเว็บสำหรับพิมพ์ข้อความแจ้งเหตุภัยพิบัติ (พร้อมตัวอย่างข้อความทดสอบทั้งภาษาไทยและภาษาอังกฤษ) เพื่อดูระดับความรุนแรงและคำแนะนำได้ทันที
+4. **ส่วนติดต่อผู้ใช้งาน (FastAPI + Custom Web UI)**
+   - หน้าเว็บ **Disaster Triage & Advisory Command Center** (`web/`) รองรับทั้งโหมดสว่าง/มืด, ตัวอย่างข้อความทดสอบภาษาไทยและอังกฤษ, การประเมินความรุนแรงทันทีด้วย SVM (`/api/classify`), การวิเคราะห์เต็มรูปแบบพร้อมคู่มือและเบอร์ฉุกเฉิน (`/api/analyze`), และประวัติการวิเคราะห์ในเบราว์เซอร์
 
 ---
 
@@ -42,7 +42,7 @@
                                             [5] Google Gemini (LLM)
                                                         │
                                                         ▼
-                                     สรุปสถานการณ์ + แนวทางปฏิบัติเป็นภาษาไทย (แสดงผลผ่าน Gradio UI)
+                                    สรุปสถานการณ์ + แนวทางปฏิบัติเป็นภาษาไทย (แสดงผลผ่าน Web UI)
 ```
 
 ---
@@ -51,12 +51,35 @@
 
 ```text
 NLP-Post_Disasters/
+├── src/                                        # โมดูลหลักของระบบ (Production Python Package)
+│   ├── __init__.py
+│   ├── config.py                               # ศูนย์กลางการตั้งค่า Path, Logging และโหลดไฟล์ .env
+│   ├── preprocessing.py                        # การทำความสะอาดข้อความ, map_severity และโหลดชุดข้อมูล
+│   ├── features.py                             # 18 Bilingual Engineered Features + FeatureUnion (55,018 มิติ)
+│   ├── classifier.py                           # DisasterSeverityClassifier (SVM + OOV/Low-Confidence Detection)
+│   ├── emergency_contacts.py                   # เบอร์โทรฉุกเฉินสำหรับระดับ Critical / High
+│   ├── rag.py                                  # DisasterAdvisor (FAISS + Hybrid Gemini Semantic Verifier)
+│   ├── train.py                                # CLI สำหรับฝึกสอนและบันทึกโมเดล SVM + Engineered Features
+│   ├── index_builder.py                        # CLI สำหรับซ่อมข้อความไทยและสร้างฐานข้อมูล FAISS
+│   ├── benchmark_gpu.py                        # CLI สำหรับรัน GPU Benchmark (MiniLM+XGBoost & XLM-RoBERTa)
+│   └── server.py                               # FastAPI server และ REST / SSE API endpoints
+├── web/                                        # Custom Web UI (Disaster Triage & Advisory Command Center)
+│   ├── index.html
+│   ├── styles.css
+│   └── app.js
+├── tests/                                      # ชุดทดสอบ Unit & System Integration Tests (37 tests)
+│   ├── test_preprocessing.py
+│   ├── test_classifier.py
+│   ├── test_config_and_index.py
+│   ├── test_emergency_contacts.py
+│   ├── test_api.py
+│   └── test_sit.py                             # End-to-End System Integration Tests (SIT) บน Live Server
 ├── Dataset/
 │   └── crisis_datasets_benchmarks_v1.0/        # ชุดข้อมูล CrisisBench (.tsv)
 │       └── data/
 │           ├── all_data_en/                    # ข้อมูลรวมภาษาอังกฤษ (ใช้สำรวจใน explore_dataset.ipynb)
-│           ├── event_aware_en/                 # ข้อมูลภาษาอังกฤษ (Train/Test) สำหรับฝึกสอนโมเดล
-│           ├── event_aware_th/                 # ข้อมูลภาษาไทย (Train/Test) สำหรับฝึกสอนโมเดล
+│           ├── event_aware_en/                 # ข้อมูลภาษาอังกฤษ (Train/Dev/Test) สำหรับฝึกสอนและปรับจูนโมเดล
+│           ├── event_aware_th/                 # ข้อมูลภาษาไทย (Train/Dev/Test + translation_cache_en_th.json)
 │           └── ...
 ├── manuals/                                    # เอกสารคู่มือรับมือภัยพิบัติ (PDF) สำหรับสร้างฐานข้อมูล RAG
 │   ├── คู่มือรับมือทั้งหมด.pdf
@@ -66,13 +89,19 @@ NLP-Post_Disasters/
 ├── faiss_disaster_index/                       # ฐานข้อมูลเวกเตอร์ FAISS ที่สร้างจากคู่มือ PDF
 │   ├── index.faiss
 │   └── index.pkl
+├── app.py                                      # CLI entrypoint สำหรับเปิดใช้งาน FastAPI + Web UI
+├── run.bat                                     # สคริปต์เปิดใช้งาน 1-Click สำหรับ Windows CMD
+├── run.ps1                                     # สคริปต์เปิดใช้งาน 1-Click สำหรับ PowerShell
 ├── explore_dataset.ipynb                       # Notebook สำหรับสำรวจชุดข้อมูล CrisisBench เบื้องต้น
-├── Severity_of_Posts_Concerning_Disasters.ipynb # Notebook หลักของระบบ (Preprocessing, Model Training, RAG, Gradio UI)
+├── Severity_of_Posts_Concerning_Disasters.ipynb # Notebook หลักสำหรับทดลอง ฝึกสอน และสร้างดัชนี RAG
+├── GPU_Model_Benchmark_Colab.ipynb             # Notebook สำหรับรัน GPU Benchmark บน Google Colab (T4/L4/A100)
 ├── best_svm_model.joblib                       # โมเดล LinearSVC ที่ผ่านการฝึกสอนแล้ว
 ├── best_vectorizer.joblib                      # ตัวแปลงข้อความ TF-IDF ที่บันทึกไว้
+├── .env.example                                # ตัวอย่างไฟล์ตั้งค่าตัวแปรสภาพแวดล้อม
 ├── .env                                        # ไฟล์เก็บตัวแปรสภาพแวดล้อม (GEMINI_API_KEY) *ไม่ถูกส่งขึ้น Git*
+├── .gitattributes
 ├── .gitignore
-├── requirements.txt                            # รายการไลบรารีและแพ็กเกจที่จำเป็น
+├── requirements.txt                            # รายการไลบรารีและแพ็กเกจที่จำเป็น (pinned versions)
 └── README.md                                   # เอกสารอธิบายโปรเจกต์
 ```
 
@@ -96,14 +125,14 @@ NLP-Post_Disasters/
 - **ขนาดพจนานุกรม (`max_features`):** 5,000 / 10,000 / 15,000 / 20,000
 - **รูปแบบการตัดคำ (TF-IDF Analyzer):** Word-level, Subword-level (`char_wb`), และ Word + Subword
 
-#### ตัวอย่างผลลัพธ์จากการทดลองเปรียบเทียบ (`max_features = 15,000` และ `20,000`)
+#### ตัวอย่างผลลัพธ์จากการทดลองเปรียบเทียบบน Dev Set (17,912 ข้อความ, `max_features = 15,000` และ `20,000`)
 
 | Model | Max Features | Acc (Word) | F1-Macro (Word) | Acc (Subword) | F1-Macro (Subword) | Acc (Word+Subword) | F1-Macro (Word+Subword) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Logistic Regression | 15,000 | 0.7860 | 0.6952 | 0.7983 | 0.7140 | 0.8212 | 0.7233 |
-| **SVM (`LinearSVC`)** | **15,000** | **0.8104** | **0.7026** | **0.8306** | **0.7355** | **0.8301** | **0.7308** |
-| Random Forest | 15,000 | 0.6560 | 0.5547 | 0.7329 | 0.6435 | 0.7248 | 0.6337 |
-| **SVM (`LinearSVC`)** | **20,000** | **0.8124** | **0.7039** | **0.8329** | **0.7381** | **0.8308** | **0.7305** |
+| Logistic Regression | 15,000 | 0.8163 | 0.7215 | 0.8211 | 0.7300 | 0.8389 | 0.7507 |
+| **SVM (`LinearSVC`)** | **15,000** | **0.8310** | **0.7294** | **0.8436** | **0.7510** | **0.8444** | **0.7478** |
+| Random Forest | 15,000 | 0.7138 | 0.5964 | 0.7709 | 0.6635 | 0.7583 | 0.6558 |
+| **SVM (`LinearSVC`)** | **20,000** | **0.8311** | **0.7291** | **0.8447** | **0.7522** | **0.8457** | **0.7504** |
 
 #### 1. เกณฑ์ที่ใช้อ้างอิงในการตัดสินใจ (Why F1-Macro?)
 - ชุดข้อมูลภัยพิบัติมีปัญหา **Class Imbalance** อย่างชัดเจน (คลาส `Low` มีจำนวนมากที่สุด ขณะที่ `High` และ `Critical` มีจำนวนน้อยกว่ามาก)
@@ -111,7 +140,7 @@ NLP-Post_Disasters/
 - โปรเจกต์นี้จึงยึดค่า **F1-Macro** เป็นเกณฑ์หลักควบคู่กับ Accuracy เพราะให้ความสำคัญกับทุกคลาสเท่าเทียมกัน
 
 #### 2. ทำไมถึงเลือกโมเดล SVM (`LinearSVC`)?
-- **ทำคะแนน F1-Macro และ Accuracy สูงสุดทุกรอบการทดลอง:** `LinearSVC` ชนะทั้ง Logistic Regression และ Random Forest ในทุกช่วง `max_features` และทุกรูปแบบการตัดคำ
+- **ทำคะแนน Accuracy สูงสุดทุกรอบการทดลอง และทำ F1-Macro สูงสุดที่ `0.7522`:** `LinearSVC` ทำ Accuracy ชนะทั้ง Logistic Regression และ Random Forest ในทุกช่วง `max_features` และทุกรูปแบบการตัดคำ (สูงสุด `0.8457` บน `Word+Subword 20,000` และ `F1-Macro 0.7522` บน `Subword 20,000`)
 - **เหมาะกับข้อมูลข้อความมิติสูง (High-Dimensional Sparse Data):** เวกเตอร์จาก TF-IDF มีจำนวนมิติหลักหมื่นและมีค่าศูนย์จำนวนมาก ซึ่ง SVM มีจุดแข็งในการสร้างเส้นแบ่ง (Hyperplane) ในพื้นที่มิติสูง ทำให้แยกคลาสที่มีข้อมูลน้อย (`Critical`, `High`, `Medium`) ออกจากคลาส `Low` ได้ดีกว่าโมเดลกลุ่ม Tree-based อย่าง Random Forest
 - **รองรับการถ่วงน้ำหนักคลาสและทำงานเร็ว:** การตั้งค่า `class_weight='balanced'` ช่วยเพิ่มน้ำหนักให้กับคลาสที่มีข้อมูลน้อย ลดโอกาสพลาดโพสต์วิกฤต และ `LinearSVC` ประมวลผลรวดเร็ว เหมาะกับการใช้งานแบบเรียลไทม์ร่วมกับ RAG
 
@@ -120,12 +149,13 @@ NLP-Post_Disasters/
   - คือเทคนิคทาง NLP สำหรับ **แปลงข้อความให้เป็นเวกเตอร์ตัวเลข** โดยคำนวณค่าน้ำหนักความสำคัญของแต่ละคำจาก 2 ส่วนคูณกัน (`TF × IDF`):
     - **TF (Term Frequency):** ความถี่ที่คำนั้นปรากฏในโพสต์ — ยิ่งปรากฏบ่อยในโพสต์ ยิ่งสื่อถึงเนื้อหาของโพสต์นั้น
     - **IDF (Inverse Document Frequency):** ความหายากของคำในชุดข้อมูลทั้งหมด — คำทั่วไปที่พบแทบทุกโพสต์ (เช่น `the`, `is`, `ที่`, `และ`) จะได้ค่าน้ำหนักต่ำ ส่วนคำเฉพาะทางภัยพิบัติ (เช่น `trapped`, `collapsed`, `แผ่นดินไหว`, `พังถล่ม`) จะได้ค่าน้ำหนักสูง ช่วยให้โมเดล SVM แยกแยะระดับความรุนแรงได้แม่นยำ
-- **อิงจากผลเทียบ Word-level vs. Subword-level (`char_wb`):** จากตารางทดลองจะเห็นว่า **Subword-level (`char_wb`, n-gram 3–5)** ทำคะแนนได้สูงกว่า **Word-level** อย่างชัดเจนในทุกโมเดล (เช่น SVM ที่ `15,000` ฟีเจอร์: F1-Macro เพิ่มจาก `0.7026` เป็น `0.7355`)
+- **อิงจากผลเทียบ Word-level vs. Subword-level (`char_wb`):** จากตารางทดลองบน Dev Set จะเห็นว่า **Subword-level (`char_wb`, n-gram 3–5)** ทำคะแนนได้สูงกว่า **Word-level** อย่างชัดเจนในทุกโมเดล (เช่น SVM ที่ `15,000` ฟีเจอร์: F1-Macro เพิ่มจาก `0.7294` เป็น `0.7510`)
 - **ข้อจำกัดของ Word-level กับข้อความ 2 ภาษา:** ข้อความบนโซเชียลมีเดียมีคำสะกดผิด คำย่อ แฮชแท็ก และที่สำคัญคือ **ภาษาไทยไม่มีการเว้นวรรคระหว่างคำ** ทำให้ Word-level ที่แบ่งคำด้วยช่องว่างจับคำภาษาไทยได้ไม่ดีนัก ขณะที่ Subword (`char_wb`) หั่นข้อความเป็นชุดอักขระย่อย จึงจับรากศัพท์ คำภาษาไทยที่ติดกัน และคำสะกดผิดได้แม่นยำกว่า
-- **เหตุผลที่ผสานทั้งคู่ด้วย `FeatureUnion` ในโมเดลจริง (ส่วนที่ 2.3):**
-  - **Word-level (`ngram=(1, 3)`, `max_features=15,000`):** เก็บบริบทระดับคำและวลีภาษาอังกฤษ (เช่น `flash flood`, `gas leak`, `trapped inside`) ได้ชัดเจน
-  - **Subword-level (`char_wb`, `ngram=(3, 5)`, `max_features=30,000`):** เก็บโครงสร้างคำภาษาไทยที่ไม่เว้นวรรค รวมถึงคำสะกดผิดและคำศัพท์เฉพาะทางของทั้ง 2 ภาษา
-  - เมื่อนำทั้งสองฟีเจอร์มารวมกัน โมเดลจึงสามารถรับมือกับโพสต์ภัยพิบัติ **ทั้งภาษาไทยและภาษาอังกฤษ** ได้ในโมเดลเดียวอย่างสมดุล และถูกบันทึกเป็น `best_svm_model.joblib` กับ `best_vectorizer.joblib` เพื่อนำไปใช้งานจริงในระบบ RAG
+- **เหตุผลที่ผสานทั้งคู่ด้วย `FeatureUnion` + 18 Engineered Features (`src/features.py`) ในโมเดล Production:**
+  - **Word-level (`ngram=(1, 3)`, `max_features=20,000`, `sublinear_tf=True`):** เก็บบริบทระดับคำและวลีภาษาอังกฤษ (เช่น `flash flood`, `gas leak`, `trapped inside`) ได้ชัดเจน
+  - **Subword-level (`char_wb`, `ngram=(3, 5)`, `max_features=35,000`, `sublinear_tf=True`):** เก็บโครงสร้างคำภาษาไทยที่ไม่เว้นวรรค รวมถึงคำสะกดผิดและคำศัพท์เฉพาะทางของทั้ง 2 ภาษา
+  - **18 Bilingual Engineered Features (`DisasterFeatureExtractor` + `MaxAbsScaler`):** ฟีเจอร์เชิงโครงสร้าง คลังคำ 2 ภาษา และตัวคูณปฏิเสธ/คำเปรียบเปรย รวมเป็น **`55,018` มิติ** ทำให้ผลลัพธ์บน Dev Set เพิ่มขึ้นเป็น **Accuracy `0.8486` / Macro-F1 `0.7544`** และ Test Set (`34,730` ข้อความ) ได้ **Accuracy `0.8471` / Macro-F1 `0.7523`** (เทียบกับ Baseline SVM `0.8440` / `0.7479`)
+  - **OOV / Low-Confidence Detection + Hybrid Gemini Semantic Verifier:** `DisasterSeverityClassifier` ตรวจจับคำศัพท์นอกชุดข้อมูลฝึก (`matched_features`, `low_confidence`) และส่งต่อให้ **Gemini 3.5 Flash Lite Semantic Verifier** ตรวจสอบบริบทจริง (ประโยคปฏิเสธ คำเปรียบเปรย ภัยพิบัติหายาก และเกณฑ์ `Medium`) ช่วยเพิ่มความแม่นยำบนชุดทดสอบ **20 Weird Thai Edge Cases** จาก **`8/20 (40%)` → `18/20 (90%)`**
 
 ---
 
@@ -151,19 +181,78 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-### 2. ตั้งค่า API Key
-สร้างไฟล์ `.env` ในโฟลเดอร์หลักของโปรเจกต์และใส่ Google Gemini API Key:
+### 2. ตั้งค่า API Key (`.env`)
+คัดลอกไฟล์ตัวอย่าง `.env.example` เป็น `.env` แล้วใส่ Google Gemini API Key ของคุณ:
+- **Windows (PowerShell):**
+  ```powershell
+  Copy-Item .env.example .env
+  ```
+- **macOS / Linux:**
+  ```bash
+  cp .env.example .env
+  ```
+จากนั้นแก้ไขค่าใน `.env` *(สามารถกำหนดชื่อโมเดลเพิ่มเติมได้ผ่าน `GEMINI_MODEL`)*:
 ```env
 GEMINI_API_KEY=your_gemini_api_key_here
+# GEMINI_MODEL=gemini-3.5-flash-lite
 ```
-*(หากรันบน Google Colab สามารถตั้งค่าผ่าน **Colab Secrets** โดยใช้ชื่อ `GEMINI_API_KEY` หรือ `GOOGLE_API_KEY`)*
+*(หากรันบน Google Colab สามารถตั้งค่าผ่าน **Colab Secrets** โดยใช้ชื่อ `GEMINI_API_KEY`)*
 
-### 3. รัน Notebook
-เปิดไฟล์ `Severity_of_Posts_Concerning_Disasters.ipynb` ด้วย Jupyter / VS Code หรือ Google Colab แล้วรันตามลำดับ:
+### 3. เปิดใช้งานเว็บแอป (FastAPI + Custom Web UI)
+สามารถเปิดใช้งานแบบ 1-Click หรือผ่าน CLI (สคริปต์จะตรวจหา `.venv` ให้อัตโนมัติและเปิดเบราว์เซอร์ให้เมื่อพร้อม):
+- **Windows (Command Prompt / Double-click):**
+  ```bat
+  run.bat
+  ```
+- **Windows (PowerShell):**
+  ```powershell
+  .\run.ps1
+  ```
+- **รันผ่าน Python CLI โดยตรง (กำหนดพอร์ตหรือปิดการเปิดเบราว์เซอร์อัตโนมัติได้):**
+  ```bash
+  python app.py --port 8000
+  ```
+  *(ตัวเลือกเพิ่มเติม: `--host 127.0.0.1`, `--no-browser`, `--reload`)*
+
+**API Endpoints หลัก:**
+- `GET /` — หน้าเว็บ Custom Web UI (`web/index.html`)
+- `GET /api/health` — ตรวจสอบสถานะความพร้อมของ `SVM`, `FAISS`, และ `Gemini`
+- `GET /api/examples` — ดึงตัวอย่างข้อความทดสอบภาษาไทยและอังกฤษ
+- `POST /api/classify` — ประเมินระดับความรุนแรงทันทีด้วย SVM + คืนค่าความน่าจะเป็น, `matched_features`, `low_confidence` และเบอร์โทรฉุกเฉิน
+- `POST /api/analyze` — วิเคราะห์เต็มรูปแบบ (SVM + FAISS RAG + Gemini Semantic Verifier + เบอร์โทรฉุกเฉิน)
+- `POST /api/analyze/stream` — สตรีมผลลัพธ์แบบ Real-time 3 ขั้นตอน (`svm` → `faiss` → `done`) ผ่าน Server-Sent Events (SSE)
+
+### 4. รัน Unit Tests และ System Integration Tests (SIT)
+ตรวจสอบความถูกต้องของโมดูลทั้งหมด (`37/37` tests ครอบคลุม OOV, Semantic Override, Plain-text Fallback และ `SIT-01`–`SIT-08`):
+```bash
+# รันชุดทดสอบทั้งหมด (Unit + API + SIT)
+python -m unittest discover -s tests -v
+
+# หรือรันเฉพาะ System Integration Tests (SIT)
+python -m unittest tests/test_sit.py -v
+
+# หรือรันผ่านสคริปต์ 1-Click
+.\run.ps1 -Test
+run.bat --test
+```
+
+### 5. คำสั่ง CLI สำหรับฝึกสอนโมเดลและสร้างฐานข้อมูล FAISS ใหม่
+- **ฝึกสอนโมเดล SVM + TF-IDF ใหม่** (บันทึกไปยัง `best_svm_model.joblib` และ `best_vectorizer.joblib`):
+  ```bash
+  python -m src.train
+  ```
+- **สร้างฐานข้อมูล FAISS ใหม่จากคู่มือ PDF** (พร้อมระบบซ่อมแซมรหัสฟอนต์ภาษาไทย PUA / สระอำ):
+  ```bash
+  python -m src.index_builder
+  ```
+
+### 6. รัน Notebook (สำหรับทดลองและสำรวจข้อมูล)
+เปิดไฟล์ `Severity_of_Posts_Concerning_Disasters.ipynb` ด้วย Jupyter / VS Code หรือ Google Colab แล้วรันตามลำดับ *(หมายเหตุ: หากต้องการรันเซลล์ Gradio UI ใน Notebook ให้ติดตั้ง `gradio` เพิ่มเติมเป็นทางเลือก)*:
 - **Step 1:** โหลดไลบรารีและตรวจสอบ Gemini API Key
-- **Step 2:** โหลดชุดข้อมูล เปรียบเทียบโมเดล และเทรนโมเดล SVM *(สามารถข้ามได้หากมีไฟล์ `best_svm_model.joblib` และ `best_vectorizer.joblib` อยู่แล้ว)*
+- **Step 2:** โหลดชุดข้อมูล เปรียบเทียบโมเดลบน Dev set และเทรนโมเดล SVM *(สามารถข้ามได้หากมีไฟล์ `best_svm_model.joblib` และ `best_vectorizer.joblib` อยู่แล้ว)*
 - **Step 3:** อ่านไฟล์ PDF จาก `manuals/` และสร้างฐานข้อมูล FAISS *(สามารถข้ามได้หากมีโฟลเดอร์ `faiss_disaster_index/` อยู่แล้ว)*
 - **Step 4:** โหลดโมเดล SVM, FAISS และเชื่อมต่อกับ Gemini API
 - **Step 5:** เปิดใช้งานหน้าเว็บ **Gradio UI** เพื่อทดลองวิเคราะห์ข้อความภัยพิบัติ
 
-*(หากต้องการสำรวจโครงสร้างข้อมูลเบื้องต้นก่อน สามารถเปิดดูได้จาก `explore_dataset.ipynb`)*
+- **รัน GPU Benchmark บน Google Colab (Optional สำหรับเปรียบเทียบโมเดล Deep Learning):**
+  เปิดไฟล์ `GPU_Model_Benchmark_Colab.ipynb` บน Colab GPU (T4 / L4 / A100) หรือรัน `python -m src.benchmark_gpu` เพื่อเปรียบเทียบ `MiniLM-L12-v2 + 18 FE + XGBoost (GPU)` และ `Fine-tuned xlm-roberta-base (GPU BF16)` กับโมเดล Hybrid Production (บันทึกผลที่ `experiments/gpu_benchmark_results.json`)

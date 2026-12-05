@@ -38,6 +38,12 @@ dist/
 Thumbs.db
 Desktop.ini
 
+# Gradio runtime artifacts
+.gradio/
+
+# GPU experiment checkpoints (large binaries)
+experiments/checkpoints/
+
 # Datasets & Heavy Data Files (Uncomment if you don't want to push datasets/models to Git)
 # Dataset/
 # *.joblib

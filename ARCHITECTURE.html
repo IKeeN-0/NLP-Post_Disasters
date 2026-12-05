@@ -1,0 +1,1840 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>สถาปัตยกรรมระบบและเจาะลึกโมเดล — NLP-Post_Disasters</title>
+  <meta name="description" content="เอกสารสถาปัตยกรรมระบบ โมเดล การปรับจูนพารามิเตอร์ และระบบประกันคุณภาพของโปรเจกต์ NLP-Post_Disasters" />
+
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("architecture-doc-theme");
+        document.documentElement.setAttribute("data-theme", saved === "dark" ? "dark" : "light");
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+      }
+    })();
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ========================================================================
+       Standalone Presentation Architecture Document — Minimal White / Dark
+       ======================================================================== */
+    :root {
+      --font-sans: "IBM Plex Sans Thai", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      --canvas: #f9fafb;
+      --surface: #ffffff;
+      --surface-subtle: #f3f4f6;
+      --border: #e5e7eb;
+      --border-strong: #d1d5db;
+
+      --ink: #111827;
+      --ink-secondary: #374151;
+      --ink-muted: #6b7280;
+
+      --btn-primary: #111827;
+      --btn-primary-hover: #1f2937;
+      --btn-primary-ink: #ffffff;
+
+      --code-bg: #f3f4f6;
+      --code-border: #e5e7eb;
+
+      /* Soft semantic tokens */
+      --critical-fg: #b91c1c;
+      --critical-bg: #fef2f2;
+      --critical-border: #fecaca;
+
+      --high-fg: #c2410c;
+      --high-bg: #fff7ed;
+      --high-border: #fed7aa;
+
+      --medium-fg: #1d4ed8;
+      --medium-bg: #eff6ff;
+      --medium-border: #bfdbfe;
+
+      --low-fg: #047857;
+      --low-bg: #ecfdf5;
+      --low-border: #a7f3d0;
+
+      /* SVG diagram tokens */
+      --svg-zone-bg: #f9fafb;
+      --svg-node-bg: #ffffff;
+      --svg-node-accent-bg: #f3f4f6;
+      --svg-line: #6b7280;
+      --svg-line-muted: #9ca3af;
+      --svg-lifeline: #d1d5db;
+
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.03);
+      --radius-sm: 6px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+    }
+
+    html[data-theme="dark"] {
+      --canvas: #09090b;
+      --surface: #111114;
+      --surface-subtle: #18181b;
+      --border: #27272a;
+      --border-strong: #3f3f46;
+
+      --ink: #f4f4f5;
+      --ink-secondary: #d4d4d8;
+      --ink-muted: #a1a1aa;
+
+      --btn-primary: #fafafa;
+      --btn-primary-hover: #e4e4e7;
+      --btn-primary-ink: #09090b;
+
+      --code-bg: #18181b;
+      --code-border: #27272a;
+
+      --critical-fg: #fca5a5;
+      --critical-bg: #2a1215;
+      --critical-border: #5c1d24;
+
+      --high-fg: #fdba74;
+      --high-bg: #2a180d;
+      --high-border: #5c3114;
+
+      --medium-fg: #93c5fd;
+      --medium-bg: #111e33;
+      --medium-border: #1e3a63;
+
+      --low-fg: #6ee7b7;
+      --low-bg: #0d261f;
+      --low-border: #164e3d;
+
+      --svg-zone-bg: #141418;
+      --svg-node-bg: #18181c;
+      --svg-node-accent-bg: #202026;
+      --svg-line: #a1a1aa;
+      --svg-line-muted: #71717a;
+      --svg-lifeline: #3f3f46;
+
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.7;
+      color: var(--ink);
+      background-color: var(--canvas);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    a:focus-visible,
+    button:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .topbar-brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .topbar-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+
+    .topbar-sub {
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+    }
+
+    .topbar-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .toolbar-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .toolbar-btn:hover {
+      background: var(--surface-subtle);
+      border-color: var(--border-strong);
+      color: var(--ink);
+    }
+
+    .toolbar-btn-primary {
+      background: var(--btn-primary);
+      border-color: var(--btn-primary);
+      color: var(--btn-primary-ink);
+    }
+
+    .toolbar-btn-primary:hover {
+      background: var(--btn-primary-hover);
+      border-color: var(--btn-primary-hover);
+      color: var(--btn-primary-ink);
+    }
+
+    .icon-sm {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    /* Page Grid (Sticky TOC + Main Content) */
+    .layout {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 28px 24px 64px;
+      display: grid;
+      grid-template-columns: 230px minmax(0, 1fr);
+      gap: 32px;
+      align-items: start;
+    }
+
+    /* Sticky TOC Sidebar */
+    .toc-wrap {
+      position: sticky;
+      top: 76px;
+    }
+
+    .toc-title {
+      margin: 0 0 10px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+    }
+
+    .toc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .toc-link {
+      display: block;
+      padding: 6px 0 6px 14px;
+      margin-left: -1px;
+      border-left: 2px solid transparent;
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+      text-decoration: none;
+      line-height: 1.4;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .toc-link:hover {
+      color: var(--ink);
+    }
+
+    .toc-link.is-sub {
+      padding-left: 24px;
+      font-size: 0.78rem;
+    }
+
+    .toc-link.is-active {
+      color: var(--ink);
+      font-weight: 600;
+      border-left-color: var(--ink);
+    }
+
+    /* Document Content */
+    .doc {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      min-width: 0;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .doc-section {
+      scroll-margin-top: 78px;
+    }
+
+    .doc-subsection {
+      scroll-margin-top: 78px;
+      padding-top: 22px;
+      margin-top: 22px;
+      border-top: 1px solid var(--border);
+    }
+
+    .doc-subsection:first-of-type {
+      margin-top: 16px;
+    }
+
+    /* Typography */
+    .hero-eyebrow {
+      display: inline-block;
+      margin-bottom: 10px;
+      padding: 3px 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+    }
+
+    h1.doc-title {
+      margin: 0 0 12px;
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+    }
+
+    .doc-lead {
+      margin: 0 0 22px;
+      font-size: 0.95rem;
+      color: var(--ink-secondary);
+      line-height: 1.75;
+    }
+
+    h2.sec-heading {
+      margin: 0 0 14px;
+      font-size: 1.3rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      line-height: 1.35;
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .sec-num {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+
+    h3.sub-heading {
+      margin: 18px 0 10px;
+      font-size: 1.03rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    h4.mini-heading {
+      margin: 14px 0 8px;
+      font-size: 0.93rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    p {
+      margin: 0 0 12px;
+      color: var(--ink-secondary);
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    ul,
+    ol {
+      margin: 0 0 14px;
+      padding-left: 22px;
+      color: var(--ink-secondary);
+    }
+
+    li {
+      margin-bottom: 6px;
+    }
+
+    li strong,
+    p strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    code {
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--code-bg);
+      border: 1px solid var(--code-border);
+      font-family: var(--font-mono);
+      font-size: 0.83em;
+      color: var(--ink);
+      word-break: break-word;
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .kpi-tile {
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--canvas);
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.25;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-label {
+      margin-top: 4px;
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+      line-height: 1.35;
+    }
+
+    /* Callout Boxes */
+    .callout {
+      margin: 14px 0;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--ink);
+      border-radius: var(--radius-md);
+      background: var(--canvas);
+      font-size: 0.9rem;
+    }
+
+    .callout-title {
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    /* Semantic Tier Pills */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      font-size: 0.76rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge-critical {
+      color: var(--critical-fg);
+      background: var(--critical-bg);
+      border-color: var(--critical-border);
+    }
+
+    .badge-high {
+      color: var(--high-fg);
+      background: var(--high-bg);
+      border-color: var(--high-border);
+    }
+
+    .badge-medium {
+      color: var(--medium-fg);
+      background: var(--medium-bg);
+      border-color: var(--medium-border);
+    }
+
+    .badge-low {
+      color: var(--low-fg);
+      background: var(--low-bg);
+      border-color: var(--low-border);
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin: 14px 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      text-align: left;
+    }
+
+    th,
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    thead th {
+      background: var(--canvas);
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr.row-highlight td {
+      background: var(--surface-subtle);
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .num {
+      text-align: center;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Split Cards & Hotlines */
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 14px 0;
+    }
+
+    .info-box {
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--canvas);
+    }
+
+    .info-box h4 {
+      margin: 0 0 6px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .info-box ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.84rem;
+    }
+
+    .hotline-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin: 14px 0 4px;
+    }
+
+    .hotline-card {
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--canvas);
+    }
+
+    .hotline-num {
+      font-family: var(--font-mono);
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--critical-fg);
+      line-height: 1.2;
+    }
+
+    .hotline-name {
+      margin-top: 4px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .hotline-org {
+      margin-top: 2px;
+      font-size: 0.74rem;
+      color: var(--ink-muted);
+      line-height: 1.35;
+    }
+
+    /* Inline SVG Diagram Containers */
+    .diagram-figure {
+      margin: 16px 0 20px;
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--canvas);
+      overflow-x: auto;
+    }
+
+    .diagram-svg {
+      display: block;
+      width: 100%;
+      min-width: 720px;
+      height: auto;
+      font-family: var(--font-sans);
+    }
+
+    .diagram-caption {
+      margin-top: 10px;
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      text-align: center;
+    }
+
+    /* SVG Theme-Aware Classes */
+    .svg-zone {
+      fill: var(--svg-zone-bg);
+      stroke: var(--border-strong);
+      stroke-width: 1.2;
+      stroke-dasharray: 5 4;
+    }
+
+    .svg-zone-label {
+      fill: var(--ink);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .svg-node {
+      fill: var(--svg-node-bg);
+      stroke: var(--border-strong);
+      stroke-width: 1.2;
+    }
+
+    .svg-node-strong {
+      fill: var(--svg-node-accent-bg);
+      stroke: var(--ink);
+      stroke-width: 1.4;
+    }
+
+    .svg-node-critical {
+      fill: var(--critical-bg);
+      stroke: var(--critical-border);
+      stroke-width: 1.3;
+    }
+
+    .svg-node-low {
+      fill: var(--low-bg);
+      stroke: var(--low-border);
+      stroke-width: 1.3;
+    }
+
+    .svg-node-medium {
+      fill: var(--medium-bg);
+      stroke: var(--medium-border);
+      stroke-width: 1.3;
+    }
+
+    .svg-text-title {
+      fill: var(--ink);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .svg-text-sub {
+      fill: var(--ink-muted);
+      font-size: 10px;
+    }
+
+    .svg-text-critical {
+      fill: var(--critical-fg);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .svg-text-low {
+      fill: var(--low-fg);
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+
+    .svg-text-medium {
+      fill: var(--medium-fg);
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+
+    .svg-arrow {
+      fill: none;
+      stroke: var(--svg-line);
+      stroke-width: 1.4;
+    }
+
+    .svg-arrow-dashed {
+      fill: none;
+      stroke: var(--svg-line-muted);
+      stroke-width: 1.3;
+      stroke-dasharray: 4 3;
+    }
+
+    .svg-arrow-sse {
+      fill: none;
+      stroke: var(--low-fg);
+      stroke-width: 1.5;
+      stroke-dasharray: 4 3;
+    }
+
+    .svg-lifeline {
+      stroke: var(--svg-lifeline);
+      stroke-width: 1.2;
+      stroke-dasharray: 4 4;
+    }
+
+    .svg-msg-label {
+      fill: var(--ink);
+      font-size: 10.5px;
+      font-weight: 500;
+    }
+
+    .svg-step-pill {
+      fill: var(--btn-primary);
+    }
+
+    .svg-step-num {
+      fill: var(--btn-primary-ink);
+      font-size: 9.5px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    .svg-alt-box {
+      fill: var(--surface);
+      fill-opacity: 0.55;
+      stroke: var(--border-strong);
+      stroke-width: 1;
+      stroke-dasharray: 3 3;
+    }
+
+    /* Footer */
+    .doc-footer {
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      padding-top: 8px;
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 960px) {
+      .layout {
+        grid-template-columns: 1fr;
+        gap: 20px;
+        padding: 20px 16px 48px;
+      }
+
+      .toc-wrap {
+        position: static;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 16px 18px;
+      }
+
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .hotline-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .card {
+        padding: 20px 16px;
+      }
+
+      .two-col {
+        grid-template-columns: 1fr;
+      }
+
+      h1.doc-title {
+        font-size: 1.4rem;
+      }
+    }
+
+    /* Clean Print / PDF Export */
+    @media print {
+      @page {
+        margin: 14mm 12mm;
+        size: A4 portrait;
+      }
+
+      html,
+      html[data-theme="dark"],
+      body {
+        --canvas: #ffffff !important;
+        --surface: #ffffff !important;
+        --surface-subtle: #f3f4f6 !important;
+        --border: #d1d5db !important;
+        --border-strong: #9ca3af !important;
+        --ink: #111827 !important;
+        --ink-secondary: #374151 !important;
+        --ink-muted: #4b5563 !important;
+        --btn-primary: #111827 !important;
+        --btn-primary-ink: #ffffff !important;
+        --code-bg: #f3f4f6 !important;
+        --code-border: #d1d5db !important;
+        --critical-fg: #b91c1c !important;
+        --critical-bg: #fef2f2 !important;
+        --critical-border: #fecaca !important;
+        --high-fg: #c2410c !important;
+        --high-bg: #fff7ed !important;
+        --high-border: #fed7aa !important;
+        --medium-fg: #1d4ed8 !important;
+        --medium-bg: #eff6ff !important;
+        --medium-border: #bfdbfe !important;
+        --low-fg: #047857 !important;
+        --low-bg: #ecfdf5 !important;
+        --low-border: #a7f3d0 !important;
+        --svg-zone-bg: #f9fafb !important;
+        --svg-node-bg: #ffffff !important;
+        --svg-node-accent-bg: #f3f4f6 !important;
+        --svg-line: #4b5563 !important;
+        --svg-line-muted: #6b7280 !important;
+        --svg-lifeline: #9ca3af !important;
+        background: #ffffff !important;
+        color: #111827 !important;
+        font-size: 12.5px;
+      }
+
+      .topbar,
+      .toc-wrap {
+        display: none !important;
+      }
+
+      .layout {
+        display: block;
+        max-width: 100%;
+        padding: 0;
+      }
+
+      .card {
+        border: 1px solid #d1d5db;
+        box-shadow: none;
+        padding: 16px 18px;
+        margin-bottom: 14px;
+      }
+
+      .diagram-figure,
+      .table-wrap,
+      .kpi-grid,
+      .two-col,
+      .hotline-grid,
+      .callout {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .diagram-svg {
+        min-width: 0;
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Sticky Header -->
+  <header class="topbar" role="banner">
+    <div class="topbar-inner">
+      <div class="topbar-brand">
+        <span class="topbar-title">NLP-Post_Disasters</span>
+        <span class="topbar-sub">System Architecture &amp; Model Deep-Dive</span>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-print" class="toolbar-btn toolbar-btn-primary" type="button" title="พิมพ์เอกสารหรือบันทึกเป็นไฟล์ PDF">
+          <svg class="icon-sm" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4.5 5.5V2.5H11.5V5.5" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" />
+            <rect x="2.5" y="5.5" width="11" height="5.5" rx="1.2" stroke="currentColor" stroke-width="1.35" />
+            <rect x="4.5" y="9" width="7" height="4.5" fill="var(--surface)" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" />
+          </svg>
+          <span>พิมพ์ / บันทึก PDF</span>
+        </button>
+
+        <button
+          id="theme-toggle"
+          class="toolbar-btn"
+          type="button"
+          aria-pressed="false"
+          aria-label="สลับโหมดสว่าง / มืด"
+          title="สลับโหมดสี (Light / Dark)"
+        >
+          <svg id="theme-icon-moon" class="icon-sm" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M13.2 10.1A5.2 5.2 0 0 1 5.9 2.8a5.2 5.2 0 1 0 7.3 7.3Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+          </svg>
+          <svg id="theme-icon-sun" class="icon-sm hidden" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="2.8" stroke="currentColor" stroke-width="1.4" />
+            <path d="M8 1.8V3.2M8 12.8V14.2M1.8 8H3.2M12.8 8H14.2M3.6 3.6L4.6 4.6M11.4 11.4L12.4 12.4M12.4 3.6L11.4 4.6M4.6 11.4L3.6 12.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+          </svg>
+          <span id="theme-label">Dark</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- Sticky Left Table of Contents -->
+    <nav class="toc-wrap" aria-label="สารบัญเอกสาร">
+      <div class="toc-title">สารบัญ</div>
+      <ul class="toc-list">
+        <li><a class="toc-link is-active" href="#sec-overview">1. ภาพรวมโปรเจกต์</a></li>
+        <li><a class="toc-link" href="#sec-architecture">2. สถาปัตยกรรมระบบ</a></li>
+        <li><a class="toc-link" href="#sec-flow">3. Flow การทำงาน (SSE)</a></li>
+        <li><a class="toc-link" href="#sec-models">4. เจาะลึกโมเดล &amp; Tuning</a></li>
+        <li><a class="toc-link is-sub" href="#sec-stage0">Stage 0: Preprocessing</a></li>
+        <li><a class="toc-link is-sub" href="#sec-stage1">Stage 1: TF-IDF + LinearSVC</a></li>
+        <li><a class="toc-link is-sub" href="#sec-stage2">Stage 2: FAISS RAG</a></li>
+        <li><a class="toc-link is-sub" href="#sec-stage3">Stage 3: Gemini + Hotlines</a></li>
+        <li><a class="toc-link" href="#sec-testing">5. การทดสอบและประกันคุณภาพ</a></li>
+      </ul>
+    </nav>
+
+    <!-- Main Content Column -->
+    <main class="doc" role="main">
+      <!-- Hero Summary Card -->
+      <header class="card">
+        <span class="hero-eyebrow">Disaster Triage &amp; Advisory Command Center</span>
+        <h1 class="doc-title">สถาปัตยกรรมระบบและเจาะลึกโมเดล: NLP-Post_Disasters</h1>
+        <p class="doc-lead">
+          เอกสารฉบับนี้สรุปภาพรวมสถาปัตยกรรม การทำงานแบบ End-to-End (ทั้ง Offline และ Online) การทำงานของแต่ละโมเดล
+          การปรับจูนค่าพารามิเตอร์ (Hyperparameter Tuning) และระบบประกันคุณภาพของโปรเจกต์
+          <strong>Disaster Triage &amp; Advisory Command Center (<code>NLP-Post_Disasters</code>)</strong>
+          โดยอ้างอิงค่าพารามิเตอร์และโค้ดจริงใน <code>src/</code> และ <code>web/</code>
+        </p>
+
+        <div class="kpi-grid" aria-label="ตัวเลขสำคัญของระบบ">
+          <div class="kpi-tile">
+            <div class="kpi-value">175,112</div>
+            <div class="kpi-label">ข้อความ 2 ภาษา EN+TH<br />(122,470 / 17,912 / 34,730)</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-value">0.8471 / 0.7523</div>
+            <div class="kpi-label">FE + SVM Test Acc / Macro-F1<br />(Dev 0.8486 / 0.7544)</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-value">40% → 90%</div>
+            <div class="kpi-label">20 Weird Thai Edge Cases<br />(SVM 8/20 → Hybrid 18/20)</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-value">37 / 37 Pass</div>
+            <div class="kpi-label">Unit, API &amp; Live SIT<br />(55,018 dims · SIT-01–SIT-08)</div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Section 1: Project Overview -->
+      <section id="sec-overview" class="card doc-section">
+        <h2 class="sec-heading"><span class="sec-num">01</span>ภาพรวมโปรเจกต์ (Project Overview &amp; Problem Statement)</h2>
+
+        <h3 class="sub-heading">ปัญหาและเป้าหมาย (Problem Statement)</h3>
+        <p>
+          ในช่วงเกิดภัยพิบัติ (เช่น แผ่นดินไหว น้ำท่วมฉับพลัน เพลิงไหม้) ข้อความแจ้งเหตุบนโซเชียลมีเดียหลั่งไหลเข้ามาจำนวนมากทั้งภาษาไทยและภาษาอังกฤษ
+          การคัดกรองด้วยคนล้วนทำได้ช้าและอาจพลาดเหตุการณ์วิกฤตที่เกี่ยวข้องกับชีวิต ระบบจึงถูกออกแบบมาเพื่อ:
+        </p>
+        <ol>
+          <li><strong>จัดลำดับความเร่งด่วนอัตโนมัติ (Automated Triage):</strong> จำแนกข้อความออกเป็น <strong>4 ระดับความรุนแรง (<code>Critical</code>, <code>High</code>, <code>Medium</code>, <code>Low</code>)</strong> ในระดับมิลลิวินาที</li>
+          <li><strong>ให้คำแนะนำรับมือที่อ้างอิงจากคู่มือจริง (Grounded RAG Advisory):</strong> ค้นหาเนื้อหาจากคู่มือภัยพิบัติภาษาไทยใน <code>manuals/</code> แล้วสรุปเป็นแนวทางปฏิบัติที่เข้าใจง่ายด้วย LLM โดยลดโอกาสการแต่งคำตอบเอง (Hallucination)</li>
+          <li><strong>แนบเบอร์โทรฉุกเฉินอย่างแม่นยำ (Deterministic Safety):</strong> แสดงเบอร์สายด่วนฉุกเฉินของไทย (<code>1784</code>, <code>1669</code>, <code>191</code>, <code>199</code>) แบบตายตัวเมื่อความรุนแรงเป็น <code>Critical</code> หรือ <code>High</code></li>
+        </ol>
+
+        <h3 class="sub-heading">การจัดกลุ่มชุดข้อมูล (CrisisBench → 4 Severity Tiers)</h3>
+        <p>
+          ระบบใช้ชุดข้อมูล <strong>CrisisBench (<code>crisis_datasets_benchmarks_v1.0</code>)</strong> ทั้งชุดภาษาอังกฤษ (<code>event_aware_en</code>) และภาษาไทย (<code>event_aware_th</code>)
+          โดยจัดกลุ่ม <code>class_label</code> เดิมทั้ง <strong>11 คลาส</strong> ออกเป็น <strong>4 ระดับความรุนแรง</strong> ใน <code>src/preprocessing.py</code>:
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ระดับความรุนแรง (Severity)</th>
+                <th><code>class_label</code> ใน CrisisBench</th>
+                <th>ความหมายเชิงปฏิบัติการ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="badge badge-critical">Critical</span></td>
+                <td><code>injured_or_dead_people</code>, <code>missing_and_found_people</code>, <code>requests_or_needs</code></td>
+                <td>ผู้บาดเจ็บ/เสียชีวิต ผู้สูญหาย หรือคำร้องขอความช่วยเหลือเร่งด่วน</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-high">High</span></td>
+                <td><code>infrastructure_and_utilities_damage</code>, <code>displaced_and_evacuations</code>, <code>response_efforts</code></td>
+                <td>ความเสียหายต่อโครงสร้างพื้นฐาน การอพยพ หรือปฏิบัติการกู้ภัย</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-medium">Medium</span></td>
+                <td><code>caution_and_advice</code>, <code>donation_and_volunteering</code>, <code>affected_individual</code></td>
+                <td>คำเตือน/ข้อควรระวัง การรับบริจาค อาสาสมัคร หรือผลกระทบทั่วไป</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-low">Low</span></td>
+                <td><code>not_humanitarian</code>, <code>sympathy_and_support</code></td>
+                <td>ข้อความทั่วไป หรือการแสดงความเห็นใจที่ไม่มีความเร่งด่วน</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout">
+          <div class="callout-title">ขนาดชุดข้อมูลรวม 2 ภาษา (EN + TH หลังหัก ID ที่ซ้ำระหว่าง <code>train</code> และ <code>dev</code>)</div>
+          <ul>
+            <li><strong>Train Set:</strong> <code>122,470</code> ข้อความ (EN + TH)</li>
+            <li><strong>Dev / Validation Set:</strong> <code>17,912</code> ข้อความ (ใช้ปรับจูนโมเดลทั้งหมด 36 รูปแบบ)</li>
+            <li><strong>Test Set:</strong> <code>34,730</code> ข้อความ (<code>17,365</code> EN + <code>17,365</code> TH ใช้ประเมินผลสุดท้ายเท่านั้น)</li>
+          </ul>
+        </div>
+
+        <h3 class="sub-heading">เหตุผลที่ออกแบบเป็น Hybrid Architecture (Classical ML + RAG + LLM)</h3>
+        <div class="two-col">
+          <div class="info-box">
+            <h4>ความเร็วและความเสถียรในการคัดกรอง</h4>
+            <p>
+              ใช้ <code>TF-IDF (Word + Subword)</code> + <code>LinearSVC</code> ในการจำแนกระดับความรุนแรง
+              ทำให้ได้ผลลัพธ์ภายในไม่กี่มิลลิวินาที และยังทำงานได้ 100% แม้ไม่มีอินเทอร์เน็ตหรือ Gemini API ล่ม
+            </p>
+          </div>
+          <div class="info-box">
+            <h4>ความแม่นยำของข้อมูลอ้างอิง</h4>
+            <p>
+              ใช้ <code>FAISS</code> + Multilingual Embeddings ค้นหาเฉพาะส่วนที่เกี่ยวข้องจากคู่มือ PDF จริง
+              แล้วส่งให้ <code>Google Gemini</code> สรุปเป็นภาษาไทยที่อ่านง่าย ลด Hallucination
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: System Architecture -->
+      <section id="sec-architecture" class="card doc-section">
+        <h2 class="sec-heading"><span class="sec-num">02</span>สถาปัตยกรรมระบบทั้งหมด (System Architecture)</h2>
+        <p>
+          ระบบแบ่งออกเป็น <strong>2 Pipeline หลัก</strong> ได้แก่ <strong>Offline Pipeline</strong> (เตรียมโมเดลและฐานข้อมูลเวกเตอร์)
+          และ <strong>Online Serving Pipeline</strong> (ให้บริการผ่าน FastAPI + SSE Streaming UI):
+        </p>
+
+        <!-- Diagram 1: System Architecture (100% Offline Inline SVG) -->
+        <figure class="diagram-figure">
+          <svg class="diagram-svg" viewBox="0 0 920 565" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="แผนภาพสถาปัตยกรรมระบบ Offline ML Training, Offline RAG Indexing และ Online Serving Pipeline">
+            <defs>
+              <marker id="arrow-solid" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--svg-line)" />
+              </marker>
+              <marker id="arrow-dashed" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--svg-line-muted)" />
+              </marker>
+              <marker id="arrow-sse" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--low-fg)" />
+              </marker>
+            </defs>
+
+            <!-- Zone 1: Offline ML Training Pipeline -->
+            <rect x="14" y="14" width="436" height="266" rx="10" class="svg-zone" />
+            <text x="28" y="36" class="svg-zone-label">Offline ML Training (src/train.py &amp; src/features.py)</text>
+
+            <rect x="34" y="50" width="396" height="36" rx="7" class="svg-node" />
+            <text x="232" y="66" text-anchor="middle" class="svg-text-title">CrisisBench TSV (EN + TH)</text>
+            <text x="232" y="80" text-anchor="middle" class="svg-text-sub">122,470 Train · 17,912 Dev · 34,730 Test</text>
+
+            <line x1="232" y1="86" x2="232" y2="98" class="svg-arrow" marker-end="url(#arrow-solid)" />
+
+            <rect x="34" y="100" width="396" height="36" rx="7" class="svg-node" />
+            <text x="232" y="116" text-anchor="middle" class="svg-text-title">Preprocessing (clean_text, map_severity)</text>
+            <text x="232" y="130" text-anchor="middle" class="svg-text-sub">URL/@mention strip · Keep #hashtag &amp; Thai · 11 → 4 Tiers</text>
+
+            <line x1="232" y1="136" x2="232" y2="148" class="svg-arrow" marker-end="url(#arrow-solid)" />
+
+            <rect x="34" y="150" width="396" height="36" rx="7" class="svg-node" />
+            <text x="232" y="166" text-anchor="middle" class="svg-text-title">FeatureUnion (55,018 dims) + LinearSVC</text>
+            <text x="232" y="180" text-anchor="middle" class="svg-text-sub">Word 20k + Subword 35k + 18 Engineered · balanced</text>
+
+            <line x1="232" y1="186" x2="232" y2="210" class="svg-arrow" marker-end="url(#arrow-solid)" />
+
+            <rect x="34" y="212" width="396" height="50" rx="7" class="svg-node-strong" />
+            <text x="232" y="233" text-anchor="middle" class="svg-text-title">Saved Model Artifacts (.joblib)</text>
+            <text x="232" y="250" text-anchor="middle" class="svg-text-sub">best_svm_model.joblib + best_vectorizer.joblib</text>
+
+            <!-- Zone 2: Offline RAG Indexing Pipeline -->
+            <rect x="470" y="14" width="436" height="266" rx="10" class="svg-zone" />
+            <text x="484" y="36" class="svg-zone-label">Offline RAG Indexing Pipeline (src/index_builder.py)</text>
+
+            <rect x="490" y="50" width="396" height="36" rx="7" class="svg-node" />
+            <text x="688" y="66" text-anchor="middle" class="svg-text-title">PDF Manuals (manuals/*.pdf)</text>
+            <text x="688" y="80" text-anchor="middle" class="svg-text-sub">PyPDFLoader + Gemini Multimodal OCR Fallback</text>
+
+            <line x1="688" y1="86" x2="688" y2="98" class="svg-arrow" marker-end="url(#arrow-solid)" />
+
+            <rect x="490" y="100" width="396" height="36" rx="7" class="svg-node" />
+            <text x="688" y="116" text-anchor="middle" class="svg-text-title">Thai Text Repair &amp; Chunking</text>
+            <text x="688" y="130" text-anchor="middle" class="svg-text-sub">repair_thai_pdf_text (PUA/Sara Am) · chunk=600, overlap=80</text>
+
+            <line x1="688" y1="136" x2="688" y2="148" class="svg-arrow" marker-end="url(#arrow-solid)" />
+
+            <rect x="490" y="150" width="396" height="36" rx="7" class="svg-node" />
+            <text x="688" y="166" text-anchor="middle" class="svg-text-title">Multilingual Dense Embeddings</text>
+            <text x="688" y="180" text-anchor="middle" class="svg-text-sub">sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2</text>
+
+            <line x1="688" y1="186" x2="688" y2="210" class="svg-arrow" marker-end="url(#arrow-solid)" />
+
+            <rect x="490" y="212" width="396" height="50" rx="7" class="svg-node-strong" />
+            <text x="688" y="233" text-anchor="middle" class="svg-text-title">FAISS Vector Store (faiss_disaster_index/)</text>
+            <text x="688" y="250" text-anchor="middle" class="svg-text-sub">index.faiss + index.pkl</text>
+
+            <!-- Zone 3: Online Serving Pipeline -->
+            <rect x="14" y="314" width="892" height="238" rx="10" class="svg-zone" />
+            <text x="28" y="336" class="svg-zone-label">Online Serving Pipeline (app.py + src/server.py + web/)</text>
+
+            <!-- Browser UI -->
+            <rect x="30" y="362" width="160" height="110" rx="8" class="svg-node-strong" />
+            <text x="110" y="394" text-anchor="middle" class="svg-text-title">Browser UI</text>
+            <text x="110" y="412" text-anchor="middle" class="svg-text-sub">web/index.html</text>
+            <text x="110" y="427" text-anchor="middle" class="svg-text-sub">web/app.js (SSE)</text>
+            <text x="110" y="444" text-anchor="middle" class="svg-text-sub">3-Step Progressive UI</text>
+
+            <!-- FastAPI -->
+            <rect x="234" y="378" width="136" height="78" rx="8" class="svg-node" />
+            <text x="302" y="405" text-anchor="middle" class="svg-text-title">FastAPI Server</text>
+            <text x="302" y="422" text-anchor="middle" class="svg-text-sub">src/server.py</text>
+            <text x="302" y="438" text-anchor="middle" class="svg-text-sub">/api/analyze/stream</text>
+
+            <!-- Stage 1: SVM -->
+            <rect x="412" y="352" width="214" height="52" rx="8" class="svg-node-medium" />
+            <text x="519" y="373" text-anchor="middle" class="svg-text-medium">Stage 1: SVM + OOV Check</text>
+            <text x="519" y="390" text-anchor="middle" class="svg-text-sub">src/classifier.py · Softmax &amp; OOV</text>
+
+            <!-- Deterministic Hotlines -->
+            <rect x="668" y="352" width="220" height="52" rx="8" class="svg-node-critical" />
+            <text x="778" y="373" text-anchor="middle" class="svg-text-critical">Deterministic Hotlines</text>
+            <text x="778" y="390" text-anchor="middle" class="svg-text-sub">Critical/High → 1784 · 1669 · 191 · 199</text>
+
+            <!-- Stage 2: FAISS -->
+            <rect x="412" y="418" width="214" height="52" rx="8" class="svg-node" />
+            <text x="519" y="439" text-anchor="middle" class="svg-text-title">Stage 2: FAISS Search (k=3)</text>
+            <text x="519" y="456" text-anchor="middle" class="svg-text-sub">src/rag.py · Top-k manual chunks</text>
+
+            <!-- Stage 3: Gemini -->
+            <rect x="668" y="418" width="220" height="52" rx="8" class="svg-node-low" />
+            <text x="778" y="439" text-anchor="middle" class="svg-text-low">Stage 3: Gemini Semantic Verifier</text>
+            <text x="778" y="456" text-anchor="middle" class="svg-text-sub">gemini-3.5-flash-lite + Override</text>
+
+            <!-- Online arrows -->
+            <line x1="190" y1="417" x2="232" y2="417" class="svg-arrow" marker-end="url(#arrow-solid)" />
+            <text x="211" y="408" text-anchor="middle" class="svg-text-sub">POST</text>
+
+            <path d="M 370 400 L 392 400 L 392 378 L 410 378" class="svg-arrow" marker-end="url(#arrow-solid)" />
+            <path d="M 370 434 L 392 434 L 392 444 L 410 444" class="svg-arrow" marker-end="url(#arrow-solid)" />
+            <line x1="626" y1="378" x2="666" y2="378" class="svg-arrow" marker-end="url(#arrow-solid)" />
+            <line x1="626" y1="444" x2="666" y2="444" class="svg-arrow" marker-end="url(#arrow-solid)" />
+
+            <!-- Offline to Online Dashed Links -->
+            <path d="M 340 262 L 340 296 L 500 296 L 500 350" class="svg-arrow-dashed" marker-end="url(#arrow-dashed)" />
+            <text x="415" y="291" text-anchor="middle" class="svg-text-sub">Loaded at startup</text>
+
+            <path d="M 650 262 L 650 409 L 555 409 L 555 416" class="svg-arrow-dashed" marker-end="url(#arrow-dashed)" />
+            <text x="720" y="296" text-anchor="middle" class="svg-text-sub">Lazy background warmup</text>
+
+            <!-- SSE Return Bus -->
+            <path d="M 778 470 L 778 518 L 110 518 L 110 474" class="svg-arrow-sse" marker-end="url(#arrow-sse)" />
+            <line x1="519" y1="470" x2="519" y2="518" class="svg-arrow-sse" />
+            <rect x="242" y="505" width="440" height="24" rx="12" class="svg-node-low" />
+            <text x="462" y="521" text-anchor="middle" class="svg-text-low">Real-Time SSE Stream: stage: "svm" → stage: "faiss" → stage: "done"</text>
+          </svg>
+          <figcaption class="diagram-caption">ภาพที่ 1: สถาปัตยกรรมระบบแบบ Offline Training / RAG Indexing และ Online Real-Time SSE Serving</figcaption>
+        </figure>
+
+        <h3 class="sub-heading">สรุปโครงสร้างโมดูลทั้งหมดในโปรเจกต์</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ไฟล์ / โฟลเดอร์</th>
+                <th>บทบาทและหน้าที่หลัก</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>src/config.py</code></td>
+                <td>ศูนย์กลางค่าคงที่ Path (<code>MODEL_PATH</code>, <code>FAISS_INDEX_DIR</code>, <code>WEB_DIR</code>, ฯลฯ), <code>DEFAULT_GEMINI_MODEL</code>, <code>FALLBACK_GEMINI_MODELS</code>, <code>MAX_TEXT_LENGTH=5000</code>, <code>load_env()</code>, <code>configure_logging()</code></td>
+              </tr>
+              <tr>
+                <td><code>src/preprocessing.py</code></td>
+                <td><code>clean_text()</code>, <code>SEVERITY_MAP</code>, <code>map_severity()</code>, <code>resolve_dataset_dir()</code>, <code>load_dataset_splits()</code> (ตัด <code>train</code>/<code>dev</code> ID ที่ซ้ำออก)</td>
+              </tr>
+              <tr>
+                <td><code>src/features.py</code></td>
+                <td><code>DisasterFeatureExtractor</code> (18 bilingual engineered features + <code>MaxAbsScaler</code>) และ <code>build_feature_union()</code> (<code>55,018</code> มิติ)</td>
+              </tr>
+              <tr>
+                <td><code>src/train.py</code></td>
+                <td>CLI สำหรับฝึกสอน <code>FeatureUnion</code> + <code>LinearSVC</code> (<code>python -m src.train --train</code>), ประเมิน Dev/Test และบันทึก <code>.joblib</code></td>
+              </tr>
+              <tr>
+                <td><code>src/classifier.py</code></td>
+                <td><code>DisasterSeverityClassifier</code> โหลด <code>.joblib</code>, คำนวณ <code>_softmax()</code>, และตรวจจับ OOV (<code>matched_features</code>, <code>low_confidence</code>)</td>
+              </tr>
+              <tr>
+                <td><code>src/index_builder.py</code></td>
+                <td>CLI สร้างฐานข้อมูล FAISS (<code>python -m src.index_builder</code>), <code>repair_thai_pdf_text()</code>, <code>is_readable_text()</code>, <code>extract_pdf_with_gemini_ocr()</code></td>
+              </tr>
+              <tr>
+                <td><code>src/rag.py</code></td>
+                <td><code>DisasterAdvisor</code> รวม SVM + Lazy Background FAISS Warmup + Hybrid Gemini Semantic Verifier + <code>analyze_stream()</code> (SSE)</td>
+              </tr>
+              <tr>
+                <td><code>src/benchmark_gpu.py</code></td>
+                <td>CLI สำหรับรัน Colab/GPU Benchmark (<code>MiniLM + 18 FE + XGBoost GPU</code> และ <code>Fine-tuned xlm-roberta-base GPU BF16</code>)</td>
+              </tr>
+              <tr>
+                <td><code>GPU_Model_Benchmark_Colab.ipynb</code></td>
+                <td>Notebook พร้อมรันบน Google Colab (T4/L4/A100) เพื่อสร้างผลเปรียบเทียบ <code>experiments/gpu_benchmark_results.json</code></td>
+              </tr>
+              <tr>
+                <td><code>src/emergency_contacts.py</code></td>
+                <td><code>THAI_EMERGENCY_CONTACTS</code>, <code>get_emergency_contacts_list()</code>, <code>get_emergency_contacts()</code> (<code>1784</code>, <code>1669</code>, <code>191</code>, <code>199</code>)</td>
+              </tr>
+              <tr>
+                <td><code>src/server.py</code></td>
+                <td>FastAPI app ให้บริการ <code>web/</code> และ Endpoints (<code>/api/health</code>, <code>/api/examples</code>, <code>/api/classify</code>, <code>/api/analyze</code>, <code>/api/analyze/stream</code>) พร้อม Pydantic Validation</td>
+              </tr>
+              <tr>
+                <td><code>app.py</code></td>
+                <td>CLI Launcher (<code>uvicorn</code>) รองรับ <code>--host</code>, <code>--port</code>, <code>--no-browser</code>, <code>--reload</code> และเปิดเบราว์เซอร์อัตโนมัติ</td>
+              </tr>
+              <tr>
+                <td><code>web/index.html</code>, <code>styles.css</code>, <code>app.js</code></td>
+                <td>Custom Web UI (Light/Dark mode, 3-stage SSE Stepper, <code>AbortController</code>, XSS-escaped Markdown, LocalStorage History)</td>
+              </tr>
+              <tr>
+                <td><code>tests/*.py</code></td>
+                <td>ชุดทดสอบ Unit Tests, API Tests และ Live Server System Integration Tests (รวม <code>37</code> tests)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 3: Runtime Flow -->
+      <section id="sec-flow" class="card doc-section">
+        <h2 class="sec-heading"><span class="sec-num">03</span>Flow การทำงานแบบเจาะลึก (End-to-End Runtime Flow)</h2>
+        <p>
+          เมื่อผู้ใช้พิมพ์ข้อความและกด <strong>"วิเคราะห์"</strong> บนหน้าเว็บ ระบบทำงานแบบ
+          <strong>Real-Time 3-Stage SSE Streaming (<code>POST /api/analyze/stream</code>)</strong>
+          เพื่อให้ผู้ใช้เห็นระดับความรุนแรงและเบอร์ฉุกเฉินทันทีภายในไม่กี่มิลลิวินาที โดยไม่ต้องรอขั้นตอนค้นหาคู่มือและสรุปด้วย Gemini:
+        </p>
+
+        <!-- Diagram 2: Sequence Diagram (100% Offline Inline SVG) -->
+        <figure class="diagram-figure">
+          <svg class="diagram-svg" viewBox="0 0 920 555" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="แผนภาพลำดับการทำงาน 3-Stage SSE Flow ระหว่าง Browser, FastAPI, SVM, FAISS และ Google Gemini">
+            <defs>
+              <marker id="seq-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--svg-line)" />
+              </marker>
+              <marker id="seq-sse" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--low-fg)" />
+              </marker>
+            </defs>
+
+            <!-- Participant Lifelines -->
+            <line x1="92" y1="56" x2="92" y2="532" class="svg-lifeline" />
+            <line x1="280" y1="56" x2="280" y2="532" class="svg-lifeline" />
+            <line x1="468" y1="56" x2="468" y2="532" class="svg-lifeline" />
+            <line x1="656" y1="56" x2="656" y2="532" class="svg-lifeline" />
+            <line x1="836" y1="56" x2="836" y2="532" class="svg-lifeline" />
+
+            <!-- Participant Boxes -->
+            <rect x="20" y="14" width="144" height="42" rx="7" class="svg-node-strong" />
+            <text x="92" y="33" text-anchor="middle" class="svg-text-title">Browser UI</text>
+            <text x="92" y="47" text-anchor="middle" class="svg-text-sub">web/app.js</text>
+
+            <rect x="208" y="14" width="144" height="42" rx="7" class="svg-node" />
+            <text x="280" y="33" text-anchor="middle" class="svg-text-title">FastAPI</text>
+            <text x="280" y="47" text-anchor="middle" class="svg-text-sub">src/server.py</text>
+
+            <rect x="396" y="14" width="144" height="42" rx="7" class="svg-node-medium" />
+            <text x="468" y="33" text-anchor="middle" class="svg-text-medium">SVM Classifier</text>
+            <text x="468" y="47" text-anchor="middle" class="svg-text-sub">src/classifier.py</text>
+
+            <rect x="584" y="14" width="144" height="42" rx="7" class="svg-node" />
+            <text x="656" y="33" text-anchor="middle" class="svg-text-title">FAISS Store</text>
+            <text x="656" y="47" text-anchor="middle" class="svg-text-sub">src/rag.py</text>
+
+            <rect x="764" y="14" width="144" height="42" rx="7" class="svg-node-low" />
+            <text x="836" y="33" text-anchor="middle" class="svg-text-low">Google Gemini</text>
+            <text x="836" y="47" text-anchor="middle" class="svg-text-sub">gemini-3.5-flash-lite</text>
+
+            <!-- Step 1: Browser -> FastAPI -->
+            <circle cx="34" cy="88" r="9" class="svg-step-pill" />
+            <text x="34" y="91.5" text-anchor="middle" class="svg-step-num">1</text>
+            <line x1="92" y1="92" x2="278" y2="92" class="svg-arrow" marker-end="url(#seq-arrow)" />
+            <text x="186" y="84" text-anchor="middle" class="svg-msg-label">POST /api/analyze/stream {text, k=3}</text>
+
+            <!-- Stage 1 Group Box -->
+            <rect x="52" y="110" width="446" height="104" rx="7" class="svg-alt-box" />
+            <text x="64" y="125" class="svg-text-medium">Stage 1 — Fast SVM Triage (~2 ms)</text>
+
+            <!-- Step 2 -->
+            <circle cx="298" cy="146" r="9" class="svg-step-pill" />
+            <text x="298" y="149.5" text-anchor="middle" class="svg-step-num">2</text>
+            <line x1="280" y1="150" x2="466" y2="150" class="svg-arrow" marker-end="url(#seq-arrow)" />
+            <text x="380" y="142" text-anchor="middle" class="svg-msg-label">classifier.predict(text)</text>
+
+            <!-- Step 3 -->
+            <line x1="468" y1="176" x2="282" y2="176" class="svg-arrow-dashed" marker-end="url(#seq-arrow)" />
+            <text x="374" y="170" text-anchor="middle" class="svg-text-sub">severity, probs, matched_features, low_confidence</text>
+
+            <!-- Step 4: SSE svm -->
+            <circle cx="262" cy="199" r="9" class="svg-step-pill" />
+            <text x="262" y="202.5" text-anchor="middle" class="svg-step-num">3</text>
+            <line x1="280" y1="203" x2="94" y2="203" class="svg-arrow-sse" marker-end="url(#seq-sse)" />
+            <text x="180" y="196" text-anchor="middle" class="svg-text-low">SSE stage: "svm" (Badge + OOV + Hotlines)</text>
+
+            <!-- Stage 2 Group Box -->
+            <rect x="52" y="232" width="634" height="114" rx="7" class="svg-alt-box" />
+            <text x="64" y="247" class="svg-text-title">Stage 2 — FAISS Manual Retrieval (Graceful Degradation)</text>
+
+            <!-- Step 4 -->
+            <circle cx="298" cy="270" r="9" class="svg-step-pill" />
+            <text x="298" y="273.5" text-anchor="middle" class="svg-step-num">4</text>
+            <line x1="280" y1="274" x2="654" y2="274" class="svg-arrow" marker-end="url(#seq-arrow)" />
+            <text x="476" y="266" text-anchor="middle" class="svg-msg-label">ensure_index_loaded() &amp; similarity_search(text, k)</text>
+
+            <!-- Step 5 -->
+            <line x1="656" y1="304" x2="282" y2="304" class="svg-arrow-dashed" marker-end="url(#seq-arrow)" />
+            <text x="468" y="297" text-anchor="middle" class="svg-text-sub">Top-k retrieved_docs (หรือ [] + faiss_error หากโหลดไม่สำเร็จ)</text>
+
+            <!-- SSE faiss -->
+            <circle cx="262" cy="331" r="9" class="svg-step-pill" />
+            <text x="262" y="334.5" text-anchor="middle" class="svg-step-num">5</text>
+            <line x1="280" y1="335" x2="94" y2="335" class="svg-arrow-sse" marker-end="url(#seq-sse)" />
+            <text x="180" y="328" text-anchor="middle" class="svg-text-low">SSE stage: "faiss" (เอกสารคู่มืออ้างอิง)</text>
+
+            <!-- Stage 3 Group Box -->
+            <rect x="52" y="364" width="820" height="154" rx="7" class="svg-alt-box" />
+            <text x="64" y="379" class="svg-text-low">Stage 3 — Hybrid Gemini Semantic Verifier (+ Auto 404 Fallback &amp; Override)</text>
+
+            <!-- Step 6 -->
+            <circle cx="298" cy="402" r="9" class="svg-step-pill" />
+            <text x="298" y="405.5" text-anchor="middle" class="svg-step-num">6</text>
+            <line x1="280" y1="406" x2="834" y2="406" class="svg-arrow" marker-end="url(#seq-arrow)" />
+            <text x="562" y="398" text-anchor="middle" class="svg-msg-label">_ask_gemini(PROMPT_TEMPLATE JSON Semantic Verifier) · timeout=30s</text>
+
+            <!-- Fallback note -->
+            <rect x="444" y="420" width="376" height="24" rx="5" class="svg-node" />
+            <text x="632" y="436" text-anchor="middle" class="svg-text-sub">หาก 404 NOT_FOUND → สลับอัตโนมัติ: gemini-3.5-flash / gemini-2.5-flash</text>
+
+            <!-- Step 7 -->
+            <line x1="836" y1="466" x2="282" y2="466" class="svg-arrow-dashed" marker-end="url(#seq-arrow)" />
+            <text x="558" y="459" text-anchor="middle" class="svg-text-sub">verified_severity, override_reason, advice (อัปเดต emergency_contacts อัตโนมัติ)</text>
+
+            <!-- Step 8: SSE done -->
+            <circle cx="262" cy="498" r="9" class="svg-step-pill" />
+            <text x="262" y="501.5" text-anchor="middle" class="svg-step-num">7</text>
+            <line x1="280" y1="502" x2="94" y2="502" class="svg-arrow-sse" marker-end="url(#seq-sse)" />
+            <text x="180" y="495" text-anchor="middle" class="svg-text-low">SSE stage: "done" (ผลสุดท้าย + override)</text>
+          </svg>
+          <figcaption class="diagram-caption">ภาพที่ 2: Sequence Diagram แสดงการส่งข้อมูลแบบ Real-Time 3-Stage SSE (<code>svm</code> → <code>faiss</code> → <code>done</code>)</figcaption>
+        </figure>
+
+        <h3 class="sub-heading">อธิบายการทำงานทีละขั้น ("ระบบคิดยังไง")</h3>
+        <ol>
+          <li><strong>ตรวจสอบความถูกต้องของ Input:</strong> <code>AnalyzeRequest</code> ใน <code>src/server.py</code> ตรวจว่า <code>text</code> ต้องไม่ว่างเปล่าและยาวไม่เกิน <code>MAX_TEXT_LENGTH = 5000</code> ตัวอักษร และ <code>k</code> ต้องอยู่ระหว่าง <code>1</code> ถึง <code>10</code></li>
+          <li><strong>Stage 1 — ประเมินความรุนแรงทันที + ตรวจจับ OOV (SVM):</strong> ข้อความผ่าน <code>clean_text()</code> → แปลงเป็นเวกเตอร์ <code>55,018</code> มิติด้วย <code>best_vectorizer.joblib</code> → ทำนายด้วย <code>best_svm_model.joblib</code> → คำนวณ <code>probabilities</code> ด้วย Softmax พร้อมนับ <code>matched_features</code> (<code>word</code> + <code>subword</code>) และประเมิน <code>low_confidence</code> (<code>matched_total &lt; 15</code> หรือ <code>matched_word == 0</code> หรือ <code>top_prob &lt; 0.55</code>) → หากผลเป็น <code>Critical</code> หรือ <code>High</code> จะดึงเบอร์ฉุกเฉินส่งกลับให้ UI ทันทีผ่าน SSE <code>stage: "svm"</code></li>
+          <li><strong>Stage 2 — ค้นหาคู่มือที่เกี่ยวข้อง (FAISS):</strong> เรียก <code>ensure_index_loaded()</code> (รอหาก Background Warmup กำลังทำงานอยู่) แล้วทำ Similarity Search หา <code>k</code> ย่อหน้าที่ใกล้เคียงที่สุดจาก <code>faiss_disaster_index/</code> ส่งกลับผ่าน SSE <code>stage: "faiss"</code> (หากโหลดไม่สำเร็จ ระบบจะไม่ล่ม แต่จะแนบ <code>faiss_error</code> และดำเนินการต่อ)</li>
+          <li><strong>Stage 3 — ตรวจสอบความหมายเชิงลึกและสรุปคำแนะนำภาษาไทย (Hybrid Gemini Semantic Verifier):</strong> นำ <code>severity</code> เบื้องต้น, <code>news_text</code> และ <code>manual_context</code> ใส่ลงใน <code>PROMPT_TEMPLATE</code> เพื่อสั่งให้ Gemini คืนค่า JSON (<code>verified_severity</code>, <code>override_reason</code>, <code>advice</code>) ช่วยจับประโยคปฏิเสธ คำเปรียบเปรย ภัยพิบัติหายาก (OOV) และเกณฑ์ <code>Medium</code> พร้อมอัปเดต <code>emergency_contacts</code> ตาม <code>verified_severity</code> (หาก JSON parse ไม่ผ่านจะ Fallback เป็น Plain-text โดยไม่ Error) แล้วส่งผลลัพธ์สุดท้ายผ่าน SSE <code>stage: "done"</code></li>
+        </ol>
+      </section>
+
+      <!-- Section 4: Models, Mechanics & Hyperparameter Tuning -->
+      <section id="sec-models" class="card doc-section">
+        <h2 class="sec-heading"><span class="sec-num">04</span>เจาะลึกโมเดล วิธีการทำงาน และการปรับค่าพารามิเตอร์</h2>
+
+        <!-- Stage 0 -->
+        <div id="sec-stage0" class="doc-subsection">
+          <h3 class="sub-heading">Stage 0: การเตรียมข้อความและการจัดการป้ายกำกับ (<code>src/preprocessing.py</code>)</h3>
+          <p>ฟังก์ชัน <code>clean_text(text)</code> ถูกออกแบบให้รองรับข้อความโซเชียลมีเดีย <strong>2 ภาษา (EN + TH)</strong> โดย:</p>
+          <ol>
+            <li>แปลงเป็นตัวพิมพ์เล็ก (<code>str(text).lower()</code>)</li>
+            <li>ลบ URL (<code>http\S+|www\S+|https\S+</code>)</li>
+            <li>ลบ <code>@mentions</code> ทั้งชื่อภาษาอังกฤษและภาษาไทย (<code>\@[\w\u0E00-\u0E7F]+</code>)</li>
+            <li><strong>คงคำในแฮชแท็กไว้</strong> โดยลบเฉพาะเครื่องหมาย <code>#</code> (<code>cleaned.replace("#", "")</code>) เพื่อให้คำสำคัญอย่าง <code>#น้ำท่วม</code> หรือ <code>#earthquake</code> ยังคงอยู่ในข้อความ</li>
+            <li>ลบเครื่องหมายวรรคตอนแต่ <strong>คงตัวอักษร สระ และวรรณยุกต์ภาษาไทย (<code>\u0E00-\u0E7F</code>)</strong> ไว้ (<code>[^\w\s\u0E00-\u0E7F]</code>) และยุบช่องว่างซ้ำ (<code>\s+</code>)</li>
+          </ol>
+          <p>
+            ด้านป้ายกำกับ <code>map_severity(label)</code> ใช้ <code>SEVERITY_MAP</code> แบบ Strict — หากพบค่า <code>None</code>, <code>NaN</code> หรือคลาสที่ไม่รู้จัก จะยก <code>ValueError</code> ทันที (ไม่ปัดเป็น <code>Low</code> โดยเงียบ)
+            และใน <code>load_dataset_splits()</code> จะกรอง <code>id</code> ใน <code>dev_en</code> / <code>dev_th</code> ที่ซ้ำกับ <code>train_en</code> / <code>train_th</code> ออกเพื่อป้องกัน Data Leakage
+          </p>
+        </div>
+
+        <!-- Stage 1 -->
+        <div id="sec-stage1" class="doc-subsection">
+          <h3 class="sub-heading">Stage 1: การสกัดฟีเจอร์ (<code>FeatureUnion</code> TF-IDF + 18 Engineered Features) และการจำแนกความรุนแรง (<code>LinearSVC</code>)</h3>
+
+          <h4 class="mini-heading">1.1 สถาปัตยกรรม Feature Extraction (<code>src/features.py</code> &amp; <code>src/train.py</code>)</h4>
+          <p>ใช้ <code>build_feature_union()</code> ผสานเวกเตอร์ TF-IDF สองระดับเข้ากับ <strong>18 Bilingual Engineered Features</strong> (<code>DisasterFeatureExtractor</code> + <code>MaxAbsScaler</code>) รวม <strong><code>20,000 + 35,000 + 18 = 55,018</code> มิติ</strong> (Sparse Matrix):</p>
+          <div class="two-col">
+            <div class="info-box">
+              <h4>Word-level <code>TfidfVectorizer</code></h4>
+              <ul>
+                <li><code>analyzer="word"</code>, <code>ngram_range=(1, 3)</code>, <code>max_features=20000</code>, <code>sublinear_tf=True</code></li>
+                <li><strong>ไม่ใช้ <code>stop_words='english'</code></strong> เพื่อรักษาความสมบูรณ์ของข้อความผสม 2 ภาษา</li>
+                <li>จับบริบทคำและวลีภาษาอังกฤษได้แม่นยำ (เช่น <code>flash flood</code>, <code>trapped inside</code>, <code>gas leak</code>)</li>
+              </ul>
+            </div>
+            <div class="info-box">
+              <h4>Subword-level <code>TfidfVectorizer</code></h4>
+              <ul>
+                <li><code>analyzer="char_wb"</code>, <code>ngram_range=(3, 5)</code>, <code>max_features=35000</code>, <code>sublinear_tf=True</code></li>
+                <li>หั่นอักขระย่อยขนาด 3–5 ตัวอักษรภายในขอบเขตคำ</li>
+                <li>แก้ปัญหา <strong>ภาษาไทยไม่มีการเว้นวรรค</strong> รวมถึงคำสะกดผิดและคำย่อบนโซเชียลมีเดีย</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="info-box" style="margin-bottom: 14px;">
+            <h4>18 Bilingual Engineered Features (<code>DisasterFeatureExtractor</code> + <code>MaxAbsScaler</code>)</h4>
+            <ul>
+              <li><strong>เชิงโครงสร้าง (8 ฟีเจอร์):</strong> <code>log_char_len</code>, <code>log_word_count</code>, <code>thai_ratio</code>, <code>digit_count</code>, <code>excl_count</code>, <code>quest_count</code>, <code>upper_ratio</code>, <code>hashtag_count</code></li>
+              <li><strong>คลังคำ 2 ภาษา (5 ฟีเจอร์):</strong> <code>critical_cues</code>, <code>high_cues</code>, <code>medium_cues</code>, <code>negation_cues</code>, <code>metaphor_cues</code></li>
+              <li><strong>ตัวคูณปฏิเสธและสุทธิ (5 ฟีเจอร์):</strong> <code>critical_x_negation</code>, <code>high_x_negation</code>, <code>net_critical</code>, <code>net_high</code>, <code>net_medium</code></li>
+            </ul>
+          </div>
+
+          <h4 class="mini-heading">1.2 โมเดล <code>LinearSVC</code>, Softmax และการตรวจจับ OOV (<code>src/train.py</code> &amp; <code>src/classifier.py</code>)</h4>
+          <ul>
+            <li><strong>Hyperparameters ของ <code>LinearSVC</code>:</strong> <code>dual="auto"</code>, <code>max_iter=2000</code>, <code>tol=1e-4</code>, <code>class_weight="balanced"</code> (สำคัญมาก เพราะ CrisisBench มี Class Imbalance สูงถึง ~100:1 จึงต้องถ่วงน้ำหนักให้คลาสที่มีข้อมูลน้อยอย่าง <code>Critical</code> และ <code>High</code>), <code>random_state=42</code></li>
+            <li><strong>เหตุผลที่เลือก <code>LinearSVC</code>:</strong> ข้อมูล TF-IDF เป็น High-Dimensional Sparse Vector (<code>55,018</code> มิติ) ซึ่ง Linear SVM หาเส้นแบ่ง Hyperplane ได้แม่นยำและเร็วกว่าโมเดล Tree-based (เช่น Random Forest) อย่างชัดเจน</li>
+            <li><strong>การคำนวณ <code>probabilities</code> และ <code>low_confidence</code> (<code>src/classifier.py</code>):</strong> แปลง <code>decision_function(features)[0]</code> ผ่าน <code>_softmax()</code> (<code>exp(v - max_score) / sum</code>) พร้อมนับ <code>matched_features</code> (<code>word</code>, <code>subword</code>, <code>total</code>) และคำนวณธง <code>low_confidence = (matched_total &lt; 15) or (matched_word == 0) or (top_prob &lt; 0.55)</code> เพื่อแจ้งเตือนกรณีข้อความอยู่นอกชุดข้อมูลฝึก (OOV)</li>
+          </ul>
+
+          <h4 class="mini-heading">1.3 การปรับจูนพารามิเตอร์และผลเปรียบเทียบ (Baseline vs. Feature Engineering)</h4>
+          <p>
+            ทีมได้ทดลองเปรียบเทียบ <strong>36 รูปแบบ</strong> บน <strong>Dev Set (<code>17,912</code> ข้อความ — ไม่แตะต้อง Test Set เพื่อป้องกัน Leakage)</strong>
+            โดยแปรผัน 3 โมเดล (<code>Logistic Regression</code>, <code>LinearSVC</code>, <code>Random Forest</code>) × 4 ขนาด <code>max_features</code>
+            (<code>5,000</code>, <code>10,000</code>, <code>15,000</code>, <code>20,000</code>) × 3 รูปแบบตัดคำ (<code>Word</code>, <code>Subword</code>, <code>Word+Subword</code>):
+          </p>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th class="num">Max Features</th>
+                  <th class="num">Acc (Word)</th>
+                  <th class="num">F1-Macro (Word)</th>
+                  <th class="num">Acc (Subword)</th>
+                  <th class="num">F1-Macro (Subword)</th>
+                  <th class="num">Acc (Word+Subword)</th>
+                  <th class="num">F1-Macro (Word+Subword)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Logistic Regression</td>
+                  <td class="num">15,000</td>
+                  <td class="num">0.8163</td>
+                  <td class="num">0.7215</td>
+                  <td class="num">0.8211</td>
+                  <td class="num">0.7300</td>
+                  <td class="num">0.8389</td>
+                  <td class="num">0.7507</td>
+                </tr>
+                <tr class="row-highlight">
+                  <td>SVM (<code>LinearSVC</code>)</td>
+                  <td class="num">15,000</td>
+                  <td class="num">0.8310</td>
+                  <td class="num">0.7294</td>
+                  <td class="num">0.8436</td>
+                  <td class="num">0.7510</td>
+                  <td class="num">0.8444</td>
+                  <td class="num">0.7478</td>
+                </tr>
+                <tr>
+                  <td>Random Forest</td>
+                  <td class="num">15,000</td>
+                  <td class="num">0.7138</td>
+                  <td class="num">0.5964</td>
+                  <td class="num">0.7709</td>
+                  <td class="num">0.6635</td>
+                  <td class="num">0.7583</td>
+                  <td class="num">0.6558</td>
+                </tr>
+                <tr>
+                  <td>Logistic Regression</td>
+                  <td class="num">20,000</td>
+                  <td class="num">0.8189</td>
+                  <td class="num">0.7251</td>
+                  <td class="num">0.8236</td>
+                  <td class="num">0.7328</td>
+                  <td class="num">0.8407</td>
+                  <td class="num">0.7522</td>
+                </tr>
+                <tr class="row-highlight">
+                  <td>SVM (<code>LinearSVC</code>)</td>
+                  <td class="num">20,000</td>
+                  <td class="num">0.8311</td>
+                  <td class="num">0.7291</td>
+                  <td class="num">0.8447</td>
+                  <td class="num">0.7522</td>
+                  <td class="num">0.8457</td>
+                  <td class="num">0.7504</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="callout">
+            <div class="callout-title">เปรียบเทียบ Baseline SVM vs. Feature-Engineered <code>LinearSVC</code> (<code>55,018</code> มิติ — Production)</div>
+            <div class="table-wrap" style="margin: 10px 0 0;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>โมเดล / ชุดประเมิน</th>
+                    <th class="num">จำนวนข้อความ</th>
+                    <th class="num">Accuracy</th>
+                    <th class="num">Macro-F1</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Baseline SVM (Word 15k + Subword 30k = 45,000 dims) — Test Set</td>
+                    <td class="num">34,730</td>
+                    <td class="num">0.8440</td>
+                    <td class="num">0.7479</td>
+                  </tr>
+                  <tr>
+                    <td>FE + <code>LinearSVC</code> (<code>src/features.py</code> 55,018 dims) — Dev Set</td>
+                    <td class="num">17,912</td>
+                    <td class="num">0.8486</td>
+                    <td class="num">0.7544</td>
+                  </tr>
+                  <tr class="row-highlight">
+                    <td>FE + <code>LinearSVC</code> (<code>src/features.py</code> 55,018 dims — Production) — Test Set</td>
+                    <td class="num">34,730</td>
+                    <td class="num">0.8471</td>
+                    <td class="num">0.7523</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <h4 class="mini-heading">1.4 เวิร์กโฟลว์การทดสอบบน GPU (<code>src/benchmark_gpu.py</code> &amp; <code>GPU_Model_Benchmark_Colab.ipynb</code>)</h4>
+          <p>
+            เพื่อเปรียบเทียบโมเดล Classical ML + Feature Engineering กับโมเดล Deep Learning / Gradient Boosting ขนาดใหญ่
+            ทีมได้สร้างสคริปต์ <code>src/benchmark_gpu.py</code> และ Notebook <code>GPU_Model_Benchmark_Colab.ipynb</code>
+            สำหรับรันบน <strong>Google Colab GPU (T4 / L4 / A100)</strong> โดยแบ่งเป็น 2 การทดลอง (บันทึกผลลง <code>experiments/gpu_benchmark_results.json</code> ขณะที่ Production ยังคงใช้โมเดล Hybrid ขนาด ~3 MB เพื่อความเร็วและไม่ต้องพึ่ง GPU):
+          </p>
+          <div class="two-col">
+            <div class="info-box">
+              <h4>Experiment A — <code>MiniLM-L12-v2 + 18 FE + XGBoost GPU</code></h4>
+              <ul>
+                <li>Dense Embedding 384 มิติจาก <code>paraphrase-multilingual-MiniLM-L12-v2</code> + 18 Engineered Features = <code>402</code> มิติ</li>
+                <li><code>XGBClassifier(tree_method="hist", device="cuda", n_estimators=400, max_depth=8, learning_rate=0.08)</code></li>
+              </ul>
+            </div>
+            <div class="info-box">
+              <h4>Experiment B — <code>Fine-tuned xlm-roberta-base GPU BF16</code></h4>
+              <ul>
+                <li>Fine-tune โมเดล Transformer 2 ภาษาด้วย <code>torch.amp.autocast("cuda", dtype=torch.bfloat16)</code></li>
+                <li><code>max_length=128</code>, <code>batch_size=32</code>, <code>lr=2e-5</code>, <code>epochs=2</code>, Class-weighted <code>CrossEntropyLoss</code></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stage 2 -->
+        <div id="sec-stage2" class="doc-subsection">
+          <h3 class="sub-heading">Stage 2: การสร้างดัชนีและการค้นคืนคู่มือ (<code>src/index_builder.py</code> &amp; <code>src/rag.py</code>)</h3>
+          <ol>
+            <li>
+              <strong>การอ่าน PDF และระบบซ่อมภาษาไทย:</strong>
+              <ul>
+                <li>อ่านไฟล์ PDF จาก <code>manuals/</code> ด้วย <code>PyPDFLoader</code> และตรวจสอบความสมบูรณ์ด้วย <code>is_readable_text()</code> (ต้องมีอักขระไทย ≥ 25 ตัว หรือคำอังกฤษ ≥ 15 คำ และมีหน้าที่อ่านได้ ≥ 30% ของเอกสาร)</li>
+                <li>หากเป็นไฟล์ภาพสแกน จะสลับไปใช้ <strong>Gemini Multimodal OCR (<code>extract_pdf_with_gemini_ocr</code>)</strong> โดยลองตามลำดับ <code>["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash"]</code></li>
+                <li>ข้อความทั้งหมดผ่าน <code>repair_thai_pdf_text()</code> เพื่อแปลงรหัส <strong>Thai PUA (<code>\uf700</code>–<code>\uf71a</code>)</strong> จากฟอนต์ไทยรุ่นเก่า, ทำ <code>unicodedata.normalize("NFKC", ...)</code>, และซ่อมสระอำ (<code>\ufffdา</code>, <code>\u0e4dา</code>) ให้เป็นข้อความภาษาไทยมาตรฐาน</li>
+              </ul>
+            </li>
+            <li>
+              <strong>การตัดแบ่งเนื้อหา (Chunking):</strong>
+              ใช้ <code>RecursiveCharacterTextSplitter(chunk_size=600, chunk_overlap=80, separators=["\n\n", "\n", " ", ""])</code>
+            </li>
+            <li>
+              <strong>Embedding &amp; Vector Search:</strong>
+              <ul>
+                <li>โมเดลแปลงเวกเตอร์: <code>sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2</code> (รองรับการจับคู่ความหมายข้ามภาษาทั้งไทยและอังกฤษ)</li>
+                <li>จัดเก็บใน <code>FAISS</code> (<code>faiss_disaster_index/</code>) และค้นคืน Top-<code>k</code> (<code>DEFAULT_TOP_K = 3</code>, ปรับได้ <code>1..10</code>)</li>
+                <li><strong>Lazy Background Warmup:</strong> ใน <code>src/server.py</code> (lifespan) เรียก <code>advisor.warmup_async()</code> เพื่อโหลดโมเดล Embedding และ FAISS ใน Background Thread ทำให้เซิร์ฟเวอร์เปิดพร้อมรับ Request ได้ทันทีภายใน &lt; 1 วินาที (สามารถข้ามได้ด้วย <code>DISABLE_FAISS_WARMUP=1</code> สำหรับการทดสอบ)</li>
+              </ul>
+            </li>
+          </ol>
+        </div>
+
+        <!-- Stage 3 -->
+        <div id="sec-stage3" class="doc-subsection">
+          <h3 class="sub-heading">Stage 3: Hybrid Semantic Severity Verifier, คำแนะนำ และความปลอดภัยเชิงกำหนด (<code>src/rag.py</code> &amp; <code>src/emergency_contacts.py</code>)</h3>
+
+          <h4 class="mini-heading">3.1 Hybrid Gemini 3.5 Flash Lite Semantic Severity Verifier (<code>src/rag.py</code>)</h4>
+          <ul>
+            <li>ใช้ <code>ChatGoogleGenerativeAI</code> โดยตั้งค่าเริ่มต้น <code>DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"</code> (ปรับเปลี่ยนได้ผ่าน <code>GEMINI_MODEL</code>) พร้อม <code>timeout=30</code> วินาที, <code>max_retries=3</code>, Exponential Backoff และ Automatic <code>404</code>/<code>NOT_FOUND</code> Fallback (<code>FALLBACK_GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash")</code>)</li>
+            <li>
+              <strong>Structured JSON Verification (<code>PROMPT_TEMPLATE</code> + <code>_parse_gemini_json</code>):</strong> สั่งให้ Gemini ตรวจสอบระดับความรุนแรงเบื้องต้นจาก SVM และคืนค่า <code>verified_severity</code>, <code>override_reason</code> และ <code>advice</code> ตามกติกาชัดเจน:
+              <ul>
+                <li>ประโยคปฏิเสธ / ข่าวลวง / แจ้งเตือนผิดพลาด → <span class="badge badge-low">Low</span></li>
+                <li>คำเปรียบเปรย / สแลงที่ไม่ใช่ภัยพิบัติจริง → <span class="badge badge-low">Low</span></li>
+                <li>ภัยพิบัติหายาก / OOV ที่คุกคามชีวิตโดยนัย → <span class="badge badge-critical">Critical</span> หรือ <span class="badge badge-high">High</span></li>
+                <li>การเปิดรับบริจาค อาสาสมัคร ถุงยังชีพ ศูนย์พักพิง (ไม่มีผู้ติดค้าง) → <span class="badge badge-medium">Medium</span> (Explicit <code>Medium</code> Rubric)</li>
+              </ul>
+            </li>
+            <li>รองรับ <strong>Plain-text Fallback</strong> หาก JSON parse ไม่สำเร็จ และอัปเดต <code>emergency_contacts</code> ตาม <code>verified_severity</code> โดยอัตโนมัติ</li>
+          </ul>
+
+          <div class="callout">
+            <div class="callout-title">ผลทดสอบ 20 Weird Thai Edge Cases (OOD, Negation, Metaphor, Colloquial Thai &amp; Code-Switching)</div>
+            <p style="margin: 4px 0 0;">
+              ความแม่นยำเพิ่มขึ้นจาก <strong>SVM-only <code>8/20 (40%)</code></strong> เป็น <strong>Hybrid Semantic Verifier <code>18/20 (90%)</code></strong>
+              (เพิ่มขึ้น <code>+50%</code> โดยยังคง Latency ระดับมิลลิวินาทีในขั้น SVM และขนาดโมเดลเพียง ~3 MB)
+            </p>
+          </div>
+
+          <h4 class="mini-heading">3.2 Deterministic Emergency Hotlines (<code>src/emergency_contacts.py</code>)</h4>
+          <p>
+            แทนที่จะให้ LLM ท่องจำเบอร์โทรฉุกเฉิน (ซึ่งเสี่ยงต่อการ Hallucinate เบอร์ผิด) ระบบใช้วิธี Inject เบอร์โทรฉุกเฉินที่ตรวจสอบแล้วแบบตายตัวเมื่อระดับความรุนแรงเป็น
+            <span class="badge badge-critical">Critical</span> หรือ <span class="badge badge-high">High</span>:
+          </p>
+
+          <div class="hotline-grid" aria-label="สายด่วนฉุกเฉินประเทศไทย">
+            <div class="hotline-card">
+              <div class="hotline-num">1784</div>
+              <div class="hotline-name">ปภ. สายด่วนนิรภัย</div>
+              <div class="hotline-org">กรมป้องกันและบรรเทาสาธารณภัย</div>
+            </div>
+            <div class="hotline-card">
+              <div class="hotline-num">1669</div>
+              <div class="hotline-name">การแพทย์ฉุกเฉิน</div>
+              <div class="hotline-org">สถาบันการแพทย์ฉุกเฉินแห่งชาติ</div>
+            </div>
+            <div class="hotline-card">
+              <div class="hotline-num">191</div>
+              <div class="hotline-name">เหตุด่วนเหตุร้าย</div>
+              <div class="hotline-org">สำนักงานตำรวจแห่งชาติ</div>
+            </div>
+            <div class="hotline-card">
+              <div class="hotline-num">199</div>
+              <div class="hotline-name">ดับเพลิงและกู้ภัย</div>
+              <div class="hotline-org">สำนักป้องกันและบรรเทาสาธารณภัย</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 5: Testing Strategy -->
+      <section id="sec-testing" class="card doc-section">
+        <h2 class="sec-heading"><span class="sec-num">05</span>การทดสอบและประกันคุณภาพ (Testing Strategy — Unit, API &amp; Live SIT)</h2>
+        <p>
+          ระบบมีชุดทดสอบอัตโนมัติรวม <strong>37 Test Cases</strong> ครอบคลุมตั้งแต่ระดับฟังก์ชันย่อยไปจนถึง Live Server Integration
+          รันด้วยคำสั่ง <code>python -W error -m unittest discover -s tests -v</code>:
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ไฟล์ทดสอบ</th>
+                <th>ขอบเขตการทดสอบ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>tests/test_preprocessing.py</code></td>
+                <td>ทดสอบ <code>clean_text</code> (URL, <code>@mentions</code>, คงคำ <code>#hashtag</code> ทั้ง EN/TH เช่น <code>#น้ำท่วม</code>, ช่องว่าง, <code>None</code>/<code>NaN</code>) และ <code>map_severity</code> (11 คลาส → 4 ระดับ, ยก <code>ValueError</code> เมื่อเจอค่าว่าง/ไม่รู้จัก)</td>
+              </tr>
+              <tr>
+                <td><code>tests/test_classifier.py</code></td>
+                <td>ทดสอบการโหลด <code>.joblib</code> โดย <strong>ต้องไม่มี Warning</strong> (<code>scikit-learn==1.7.2</code>), ความถูกต้องของการทำนาย EN/TH, <code>probabilities</code>, การตรวจจับ OOV (<code>matched_features</code>, <code>low_confidence</code>), <code>FileNotFoundError</code> และ <code>ValueError</code></td>
+              </tr>
+              <tr>
+                <td><code>tests/test_config_and_index.py</code></td>
+                <td>ทดสอบค่าคงที่ใน <code>src/config.py</code> (<code>DEFAULT_GEMINI_MODEL</code>, <code>FALLBACK_GEMINI_MODELS</code>, <code>MAX_TEXT_LENGTH</code>), <code>load_env()</code> และ <code>repair_thai_pdf_text()</code> (ซ่อม Thai PUA, สระอำ, <code>\ufffd</code>)</td>
+              </tr>
+              <tr>
+                <td><code>tests/test_emergency_contacts.py</code></td>
+                <td>ทดสอบ <code>get_emergency_contacts()</code> และ <code>get_emergency_contacts_list()</code> ว่าคืนเบอร์ฉุกเฉิน 4 หมายเลขสำหรับ <code>Critical</code>/<code>High</code> และคืนค่าว่างสำหรับ <code>Medium</code>/<code>Low</code></td>
+              </tr>
+              <tr>
+                <td><code>tests/test_api.py</code></td>
+                <td>ทดสอบ FastAPI <code>TestClient</code> ทุก Endpoint (<code>/</code>, <code>/api/health</code>, <code>/api/examples</code>, <code>/api/classify</code>, <code>/api/analyze</code>, <code>/api/analyze/stream</code>) รวมถึง Semantic Override, Plain-text Fallback และ Validation (<code>&gt;5000</code> chars, <code>k</code> นอกช่วง <code>1..10</code>)</td>
+              </tr>
+              <tr>
+                <td><code>tests/test_sit.py</code></td>
+                <td><strong>System Integration Tests (<code>SIT-01</code> ถึง <code>SIT-08</code>):</strong> เปิด Live Server จริงด้วย <code>app.py</code> ผ่าน Subprocess เพื่อทดสอบ Readiness, Static Assets, Bilingual HTTP Classification, Validation, Examples Sweep, Graceful Degradation, SSE Streaming Events (<code>svm</code> → <code>faiss</code> → <code>done</code>) และ Concurrent Requests (8 Threads พร้อมกัน)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer class="doc-footer">
+        NLP-Post_Disasters · Disaster Triage &amp; Advisory Command Center · Standalone Offline Architecture Specification
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var STORAGE_KEY = "architecture-doc-theme";
+      var themeBtn = document.getElementById("theme-toggle");
+      var sunIcon = document.getElementById("theme-icon-sun");
+      var moonIcon = document.getElementById("theme-icon-moon");
+      var themeLabel = document.getElementById("theme-label");
+      var printBtn = document.getElementById("btn-print");
+
+      function applyTheme(theme) {
+        var resolved = theme === "dark" ? "dark" : "light";
+        var isDark = resolved === "dark";
+        document.documentElement.setAttribute("data-theme", resolved);
+
+        if (themeBtn) {
+          themeBtn.setAttribute("aria-pressed", isDark ? "true" : "false");
+        }
+        if (sunIcon && moonIcon && themeLabel) {
+          sunIcon.classList.toggle("hidden", !isDark);
+          moonIcon.classList.toggle("hidden", isDark);
+          themeLabel.textContent = isDark ? "Light" : "Dark";
+        }
+        try {
+          localStorage.setItem(STORAGE_KEY, resolved);
+        } catch (err) {
+          // Ignore storage errors
+        }
+      }
+
+      var initial = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+      applyTheme(initial);
+
+      if (themeBtn) {
+        themeBtn.addEventListener("click", function () {
+          var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+          applyTheme(next);
+        });
+      }
+
+      if (printBtn) {
+        printBtn.addEventListener("click", function () {
+          window.print();
+        });
+      }
+
+      // Scroll-spy TOC active highlighting via IntersectionObserver
+      var tocLinks = Array.prototype.slice.call(document.querySelectorAll(".toc-link"));
+      var targets = tocLinks
+        .map(function (link) {
+          var href = link.getAttribute("href") || "";
+          if (!href.startsWith("#")) return null;
+          var el = document.getElementById(href.slice(1));
+          return el ? { id: el.id, el: el, link: link } : null;
+        })
+        .filter(Boolean);
+
+      function setActiveToc(id) {
+        for (var i = 0; i < targets.length; i++) {
+          targets[i].link.classList.toggle("is-active", targets[i].id === id);
+        }
+      }
+
+      if ("IntersectionObserver" in window && targets.length > 0) {
+        var observer = new IntersectionObserver(
+          function (entries) {
+            var visible = entries
+              .filter(function (entry) {
+                return entry.isIntersecting;
+              })
+              .sort(function (a, b) {
+                return a.boundingClientRect.top - b.boundingClientRect.top;
+              });
+            if (visible.length > 0) {
+              setActiveToc(visible[0].target.id);
+            }
+          },
+          { rootMargin: "-15% 0px -70% 0px", threshold: 0 }
+        );
+
+        for (var j = 0; j < targets.length; j++) {
+          observer.observe(targets[j].el);
+        }
+      }
+    })();
+  </script>
+</body>
+</html>

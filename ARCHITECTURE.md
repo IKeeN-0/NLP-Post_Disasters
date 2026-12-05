@@ -1,0 +1,247 @@
+# 🚨 สถาปัตยกรรมระบบและเจาะลึกโมเดล: NLP-Post_Disasters
+
+เอกสารฉบับนี้สรุปภาพรวมสถาปัตยกรรม การทำงานแบบ End-to-End (ทั้ง Offline และ Online) การทำงานของแต่ละโมเดล การปรับจูนค่าพารามิเตอร์ (Hyperparameter Tuning) และระบบประกันคุณภาพของโปรเจกต์ **Disaster Triage & Advisory Command Center (`NLP-Post_Disasters`)** โดยอ้างอิงค่าพารามิเตอร์และโค้ดจริงใน `src/` และ `web/`
+
+---
+
+## 1. ภาพรวมโปรเจกต์ (Project Overview & Problem Statement)
+
+### ปัญหาและเป้าหมาย (Problem Statement)
+ในช่วงเกิดภัยพิบัติ (เช่น แผ่นดินไหว น้ำท่วมฉับพลัน เพลิงไหม้) ข้อความแจ้งเหตุบนโซเชียลมีเดียหลั่งไหลเข้ามาจำนวนมากทั้งภาษาไทยและภาษาอังกฤษ การคัดกรองด้วยคนล้วนทำได้ช้าและอาจพลาดเหตุการณ์วิกฤตที่เกี่ยวข้องกับชีวิต ระบบจึงถูกออกแบบมาเพื่อ:
+1. **จัดลำดับความเร่งด่วนอัตโนมัติ (Automated Triage):** จำแนกข้อความออกเป็น **4 ระดับความรุนแรง (`Critical`, `High`, `Medium`, `Low`)** ในระดับมิลลิวินาที
+2. **ให้คำแนะนำรับมือที่อ้างอิงจากคู่มือจริง (Grounded RAG Advisory):** ค้นหาเนื้อหาจากคู่มือภัยพิบัติภาษาไทยใน `manuals/` แล้วสรุปเป็นแนวทางปฏิบัติที่เข้าใจง่ายด้วย LLM โดยลดโอกาสการแต่งคำตอบเอง (Hallucination)
+3. **แนบเบอร์โทรฉุกเฉินอย่างแม่นยำ (Deterministic Safety):** แสดงเบอร์สายด่วนฉุกเฉินของไทย (`1784`, `1669`, `191`, `199`) แบบตายตัวเมื่อความรุนแรงเป็น `Critical` หรือ `High`
+
+### การจัดกลุ่มชุดข้อมูล (CrisisBench -> 4 Severity Tiers)
+ระบบใช้ชุดข้อมูล **CrisisBench (`crisis_datasets_benchmarks_v1.0`)** ทั้งชุดภาษาอังกฤษ (`event_aware_en`) และภาษาไทย (`event_aware_th`) โดยจัดกลุ่ม `class_label` เดิมทั้ง **11 คลาส** ออกเป็น **4 ระดับความรุนแรง** ใน [`src/preprocessing.py`](src/preprocessing.py):
+
+| ระดับความรุนแรง (Severity) | `class_label` ใน CrisisBench | ความหมายเชิงปฏิบัติการ |
+| :--- | :--- | :--- |
+| **Critical** | `injured_or_dead_people`, `missing_and_found_people`, `requests_or_needs` | ผู้บาดเจ็บ/เสียชีวิต ผู้สูญหาย หรือคำร้องขอความช่วยเหลือเร่งด่วน |
+| **High** | `infrastructure_and_utilities_damage`, `displaced_and_evacuations`, `response_efforts` | ความเสียหายต่อโครงสร้างพื้นฐาน การอพยพ หรือปฏิบัติการกู้ภัย |
+| **Medium** | `caution_and_advice`, `donation_and_volunteering`, `affected_individual` | คำเตือน/ข้อควรระวัง การรับบริจาค อาสาสมัคร หรือผลกระทบทั่วไป |
+| **Low** | `not_humanitarian`, `sympathy_and_support` | ข้อความทั่วไป หรือการแสดงความเห็นใจที่ไม่มีความเร่งด่วน |
+
+**ขนาดชุดข้อมูลรวม 2 ภาษา (EN + TH หลังหัก ID ที่ซ้ำระหว่าง `train` และ `dev`):**
+- **Train Set:** `122,470` ข้อความ (EN + TH)
+- **Dev / Validation Set:** `17,912` ข้อความ (ใช้ปรับจูนโมเดลทั้งหมด 36 รูปแบบ)
+- **Test Set:** `34,730` ข้อความ (`17,365` EN + `17,365` TH ใช้ประเมินผลสุดท้ายเท่านั้น)
+
+### เหตุผลที่ออกแบบเป็น Hybrid Architecture (Classical ML + RAG + LLM)
+- **ความเร็วและความเสถียรในการคัดกรอง:** ใช้ `TF-IDF (Word + Subword)` + `LinearSVC` ในการจำแนกระดับความรุนแรง ทำให้ได้ผลลัพธ์ภายในไม่กี่มิลลิวินาที และยังทำงานได้ 100% แม้ไม่มีอินเทอร์เน็ตหรือ Gemini API ล่ม
+- **ความแม่นยำของข้อมูลอ้างอิง:** ใช้ `FAISS` + Multilingual Embeddings ค้นหาเฉพาะส่วนที่เกี่ยวข้องจากคู่มือ PDF จริง แล้วส่งให้ `Google Gemini` สรุปเป็นภาษาไทยที่อ่านง่าย
+
+---
+
+## 2. สถาปัตยกรรมระบบทั้งหมด (System Architecture)
+
+ระบบแบ่งออกเป็น **2 Pipeline หลัก** ได้แก่ **Offline Pipeline** (เตรียมโมเดลและฐานข้อมูลเวกเตอร์) และ **Online Serving Pipeline** (ให้บริการผ่าน FastAPI + SSE Streaming UI):
+
+```mermaid
+flowchart TB
+    subgraph OFF_ML["Offline ML Training Pipeline (src/train.py & src/features.py)"]
+        D1["CrisisBench TSV (EN + TH)"] --> P1["Preprocessing (clean_text, map_severity)"]
+        P1 --> V1["FeatureUnion (Word 20k + Subword 35k + 18 Engineered = 55,018 dims)"]
+        V1 --> M1["LinearSVC (class_weight='balanced')"]
+        M1 --> J1["Saved Artifacts (best_svm_model.joblib, best_vectorizer.joblib)"]
+    end
+
+    subgraph OFF_RAG["Offline RAG Indexing Pipeline (src/index_builder.py)"]
+        D2["PDF Manuals (manuals/*.pdf)"] --> E1["PyPDFLoader + Gemini OCR Fallback"]
+        E1 --> R1["Thai Text Repair (repair_thai_pdf_text: PUA & Sara Am)"]
+        R1 --> C1["RecursiveCharacterTextSplitter (chunk_size=600, overlap=80)"]
+        C1 --> E2["Multilingual Embeddings (paraphrase-multilingual-MiniLM-L12-v2)"]
+        E2 --> F1["FAISS Index (faiss_disaster_index/index.faiss, index.pkl)"]
+    end
+
+    subgraph ON_SERVE["Online Serving Pipeline (app.py + src/server.py + web/)"]
+        U["Browser UI (web/index.html, app.js)"] -->|"POST /api/analyze/stream (SSE)"| API["FastAPI Server (src/server.py)"]
+        API -->|"Stage 1"| SVM["DisasterSeverityClassifier + OOV Check (src/classifier.py)"]
+        SVM -->|"Critical / High"| EC["Deterministic Hotlines (src/emergency_contacts.py)"]
+        API -->|"Stage 2"| RET["FAISS Similarity Search (k=3, src/rag.py)"]
+        RET -->|"Stage 3"| LLM["Gemini 3.5 Flash Lite Semantic Verifier + Advice"]
+        SVM -->|"SSE stage: svm"| U
+        RET -->|"SSE stage: faiss"| U
+        LLM -->|"SSE stage: done"| U
+        EC --> U
+    end
+
+    J1 -.->|"Loaded at startup"| SVM
+    F1 -.->|"Lazy background warmup"| RET
+```
+
+### สรุปโครงสร้างโมดูลทั้งหมดในโปรเจกต์
+
+| ไฟล์ / โฟลเดอร์ | บทบาทและหน้าที่หลัก |
+| :--- | :--- |
+| `src/config.py` | ศูนย์กลางค่าคงที่ Path (`MODEL_PATH`, `FAISS_INDEX_DIR`, `WEB_DIR`, ฯลฯ), `DEFAULT_GEMINI_MODEL`, `FALLBACK_GEMINI_MODELS`, `MAX_TEXT_LENGTH=5000`, `load_env()`, `configure_logging()` |
+| `src/preprocessing.py` | `clean_text()`, `SEVERITY_MAP`, `map_severity()`, `resolve_dataset_dir()`, `load_dataset_splits()` (ตัด `train`/`dev` ID ที่ซ้ำออก) |
+| `src/features.py` | `DisasterFeatureExtractor` (18 bilingual engineered features + `MaxAbsScaler`) และ `build_feature_union()` (`55,018` มิติ) |
+| `src/train.py` | CLI สำหรับฝึกสอน `FeatureUnion` + `LinearSVC` (`python -m src.train --train`), ประเมิน Dev/Test และบันทึก `.joblib` |
+| `src/classifier.py` | `DisasterSeverityClassifier` โหลด `.joblib`, คำนวณ `_softmax()`, และตรวจจับ OOV (`matched_features`, `low_confidence`) |
+| `src/index_builder.py` | CLI สร้างฐานข้อมูล FAISS (`python -m src.index_builder`), `repair_thai_pdf_text()`, `is_readable_text()`, `extract_pdf_with_gemini_ocr()` |
+| `src/rag.py` | `DisasterAdvisor` รวม SVM + Lazy Background FAISS Warmup + Hybrid Gemini Semantic Verifier + `analyze_stream()` (SSE) |
+| `src/benchmark_gpu.py` | CLI สำหรับรัน Colab/GPU Benchmark (`MiniLM + 18 FE + XGBoost GPU` และ `Fine-tuned xlm-roberta-base GPU BF16`) |
+| `GPU_Model_Benchmark_Colab.ipynb` | Notebook พร้อมรันบน Google Colab (T4/L4/A100) เพื่อสร้างผลเปรียบเทียบ `experiments/gpu_benchmark_results.json` |
+| `src/emergency_contacts.py` | `THAI_EMERGENCY_CONTACTS`, `get_emergency_contacts_list()`, `get_emergency_contacts()` (`1784`, `1669`, `191`, `199`) |
+| `src/server.py` | FastAPI app ให้บริการ `web/` และ Endpoints (`/api/health`, `/api/examples`, `/api/classify`, `/api/analyze`, `/api/analyze/stream`) พร้อม Pydantic Validation |
+| `app.py` | CLI Launcher (`uvicorn`) รองรับ `--host`, `--port`, `--no-browser`, `--reload` และเปิดเบราว์เซอร์อัตโนมัติ |
+| `web/index.html`, `styles.css`, `app.js` | Custom Web UI (Light/Dark mode, 3-stage SSE Stepper, `AbortController`, XSS-escaped Markdown, LocalStorage History) |
+| `tests/*.py` | ชุดทดสอบ Unit Tests, API Tests และ Live Server System Integration Tests (รวม `37` tests) |
+
+---
+
+## 3. Flow การทำงานแบบเจาะลึก (End-to-End Runtime Flow)
+
+เมื่อผู้ใช้พิมพ์ข้อความและกด **"วิเคราะห์เต็มรูปแบบ"** บนหน้าเว็บ ระบบทำงานแบบ **Real-Time 3-Stage SSE Streaming (`POST /api/analyze/stream`)** เพื่อให้ผู้ใช้เห็นระดับความรุนแรงและเบอร์ฉุกเฉินทันทีภายในไม่กี่มิลลิวินาที โดยไม่ต้องรอขั้นตอนค้นหาคู่มือและสรุปด้วย Gemini:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as "Browser UI (web/app.js)"
+    participant F as "FastAPI (src/server.py)"
+    participant S as "SVM Classifier (src/classifier.py)"
+    participant V as "FAISS Store (src/rag.py)"
+    participant G as "Google Gemini API"
+
+    B->>F: "POST /api/analyze/stream {text, k=3}"
+    F->>S: "classifier.predict(text)"
+    S-->>F: "severity, probabilities, matched_features, low_confidence, emergency_contacts"
+    F-->>B: "SSE Event -> stage: 'svm' (แสดง Badge + Score Bars + OOV/Low-Confidence + เบอร์ฉุกเฉินทันที)"
+
+    F->>V: "ensure_index_loaded() & similarity_search(text, k)"
+    alt "FAISS index พร้อมใช้งาน"
+        V-->>F: "retrieved_docs (Top-k manual chunks)"
+    else "FAISS index โหลดไม่สำเร็จ / ไม่มีแคช"
+        V-->>F: "retrieved_docs = [], faiss_error (Graceful Degradation)"
+    end
+    F-->>B: "SSE Event -> stage: 'faiss' (แสดงรายการเอกสารอ้างอิงจากคู่มือ)"
+
+    F->>G: "_ask_gemini(PROMPT_TEMPLATE JSON Semantic Verifier)"
+    alt "Gemini สำเร็จ"
+        G-->>F: "verified_severity, override_reason, advice (อัปเดตเบอร์ฉุกเฉินตาม verified_severity)"
+    else "404 NOT_FOUND"
+        F->>G: "Auto-fallback -> gemini-3.5-flash / gemini-2.5-flash"
+    else "Missing Key / Network Error"
+        F-->>F: "gemini_ok=False, gemini_error (คงผล SVM & เบอร์ฉุกเฉินเดิม)"
+    end
+    F-->>B: "SSE Event -> stage: 'done' (แสดงผลสุดท้าย + override banner + latency_ms)"
+```
+
+### อธิบายการทำงานทีละขั้น ("ระบบคิดยังไง")
+1. **ตรวจสอบความถูกต้องของ Input:** `AnalyzeRequest` ใน `src/server.py` ตรวจว่า `text` ต้องไม่ว่างเปล่าและยาวไม่เกิน `MAX_TEXT_LENGTH = 5000` ตัวอักษร และ `k` ต้องอยู่ระหว่าง `1` ถึง `10`
+2. **Stage 1 — ประเมินความรุนแรงทันที + ตรวจจับ OOV (SVM):** ข้อความผ่าน `clean_text()` -> แปลงเป็นเวกเตอร์ `55,018` มิติด้วย `best_vectorizer.joblib` -> ทำนายด้วย `best_svm_model.joblib` -> คำนวณ `probabilities` ด้วย Softmax พร้อมนับ `matched_features` (`word` + `subword`) และประเมิน `low_confidence` (`matched_total < 15` หรือ `matched_word == 0` หรือ `top_prob < 0.55`) -> หากผลเป็น `Critical` หรือ `High` จะดึงเบอร์ฉุกเฉินส่งกลับให้ UI ทันทีผ่าน SSE `stage: "svm"`
+3. **Stage 2 — ค้นหาคู่มือที่เกี่ยวข้อง (FAISS):** เรียก `ensure_index_loaded()` (รอหาก Background Warmup กำลังทำงานอยู่) แล้วทำ Similarity Search หา `k` ย่อหน้าที่ใกล้เคียงที่สุดจาก `faiss_disaster_index/` ส่งกลับผ่าน SSE `stage: "faiss"` (หากโหลดไม่สำเร็จ ระบบจะไม่ล่ม แต่จะแนบ `faiss_error` และดำเนินการต่อ)
+4. **Stage 3 — ตรวจสอบความหมายเชิงลึกและสรุปคำแนะนำภาษาไทย (Hybrid Gemini Semantic Verifier):** นำ `severity` เบื้องต้น, `news_text` และ `manual_context` ใส่ลงใน `PROMPT_TEMPLATE` เพื่อสั่งให้ Gemini คืนค่า JSON (`verified_severity`, `override_reason`, `advice`) ช่วยจับประโยคปฏิเสธ คำเปรียบเปรย ภัยพิบัติหายาก (OOV) และเกณฑ์ `Medium` พร้อมอัปเดต `emergency_contacts` ตาม `verified_severity` (หาก JSON parse ไม่ผ่านจะ Fallback เป็น Plain-text โดยไม่ Error) แล้วส่งผลลัพธ์สุดท้ายผ่าน SSE `stage: "done"`
+
+---
+
+## 4. เจาะลึกโมเดล วิธีการทำงาน และการปรับค่าพารามิเตอร์ (Models, Mechanics & Tuning)
+
+### Stage 0: การเตรียมข้อความและการจัดการป้ายกำกับ (`src/preprocessing.py`)
+ฟังก์ชัน `clean_text(text)` ถูกออกแบบให้รองรับข้อความโซเชียลมีเดีย **2 ภาษา (EN + TH)** โดย:
+1. แปลงเป็นตัวพิมพ์เล็ก (`str(text).lower()`)
+2. ลบ URL (`http\S+|www\S+|https\S+`)
+3. ลบ `@mentions` ทั้งชื่อภาษาอังกฤษและภาษาไทย (`\@[\w\u0E00-\u0E7F]+`)
+4. **คงคำในแฮชแท็กไว้** โดยลบเฉพาะเครื่องหมาย `#` (`cleaned.replace("#", "")`) เพื่อให้คำสำคัญอย่าง `#น้ำท่วม` หรือ `#earthquake` ยังคงอยู่ในข้อความ
+5. ลบเครื่องหมายวรรคตอนแต่ **คงตัวอักษร สระ และวรรณยุกต์ภาษาไทย (`\u0E00-\u0E7F`)** ไว้ (`[^\w\s\u0E00-\u0E7F]`) และยุบช่องว่างซ้ำ (`\s+`)
+
+ด้านป้ายกำกับ `map_severity(label)` ใช้ `SEVERITY_MAP` แบบ Strict — หากพบค่า `None`, `NaN` หรือคลาสที่ไม่รู้จัก จะยก `ValueError` ทันที (ไม่ปัดเป็น `Low` โดยเงียบ) และใน `load_dataset_splits()` จะกรอง `id` ใน `dev_en` / `dev_th` ที่ซ้ำกับ `train_en` / `train_th` ออกเพื่อป้องกัน Data Leakage
+
+---
+
+### Stage 1: การสกัดฟีเจอร์ (`FeatureUnion` TF-IDF + 18 Engineered Features) และการจำแนกความรุนแรง (`LinearSVC`)
+
+#### 1.1 สถาปัตยกรรม Feature Extraction (`src/features.py` & `src/train.py`)
+ใช้ `build_feature_union()` ผสานเวกเตอร์ TF-IDF สองระดับเข้ากับ **18 Bilingual Engineered Features** (`DisasterFeatureExtractor` + `MaxAbsScaler`):
+- **Word-level `TfidfVectorizer`:**
+  - `analyzer="word"`, `ngram_range=(1, 3)`, `max_features=20000`, `sublinear_tf=True`
+  - **ไม่ใช้ `stop_words='english'`** เพื่อรักษาความสมบูรณ์ของข้อความผสม 2 ภาษา
+  - จับบริบทคำและวลีภาษาอังกฤษได้แม่นยำ (เช่น `flash flood`, `trapped inside`, `gas leak`)
+- **Subword-level `TfidfVectorizer`:**
+  - `analyzer="char_wb"`, `ngram_range=(3, 5)`, `max_features=35000`, `sublinear_tf=True`
+  - หั่นอักขระย่อยขนาด 3–5 ตัวอักษรภายในขอบเขตคำ ช่วยแก้ปัญหา **ภาษาไทยไม่มีการเว้นวรรค** รวมถึงคำสะกดผิดและคำย่อบนโซเชียลมีเดีย
+- **18 Bilingual Engineered Features (`DisasterFeatureExtractor` + `MaxAbsScaler`):**
+  - เชิงโครงสร้าง (8 ฟีเจอร์): `log_char_len`, `log_word_count`, `thai_ratio`, `digit_count`, `excl_count`, `quest_count`, `upper_ratio`, `hashtag_count`
+  - คลังคำ 2 ภาษา (5 ฟีเจอร์): `critical_cues`, `high_cues`, `medium_cues`, `negation_cues`, `metaphor_cues`
+  - ตัวคูณปฏิเสธและสุทธิ (5 ฟีเจอร์): `critical_x_negation`, `high_x_negation`, `net_critical`, `net_high`, `net_medium`
+- **ผลรวมฟีเจอร์:** `20,000 + 35,000 + 18 = 55,018` มิติ (Sparse Matrix)
+
+#### 1.2 โมเดล `LinearSVC`, Softmax และการตรวจจับ OOV (`src/train.py` & `src/classifier.py`)
+- **Hyperparameters ของ `LinearSVC`:**
+  - `dual="auto"`, `max_iter=2000`, `tol=1e-4`, `class_weight="balanced"`, `random_state=42`
+- **เหตุผลที่เลือก `LinearSVC`:** ข้อมูล TF-IDF เป็น High-Dimensional Sparse Vector (`55,018` มิติ) ซึ่ง Linear SVM หาเส้นแบ่ง Hyperplane ได้แม่นยำและเร็วกว่าโมเดล Tree-based (เช่น Random Forest) อย่างชัดเจน
+- **การคำนวณ `probabilities` และ `low_confidence` (`src/classifier.py`):**
+  - แปลง `decision_function(features)[0]` ผ่าน `_softmax()` เพื่อส่งออกเป็นสัดส่วนความมั่นใจ
+  - นับ `matched_features` (`word`, `subword`, `total`) และคำนวณธง `low_confidence = (matched_total < 15) or (matched_word == 0) or (top_prob < 0.55)` เพื่อแจ้งเตือนกรณีข้อความอยู่นอกชุดข้อมูลฝึก (OOV)
+
+#### 1.3 การปรับจูนพารามิเตอร์และผลเปรียบเทียบ (Baseline vs. Feature Engineering)
+ทีมได้ทดลองเปรียบเทียบ **36 รูปแบบ** บน **Dev Set (`17,912` ข้อความ — ไม่แตะต้อง Test Set เพื่อป้องกัน Leakage)** โดยแปรผัน 3 โมเดล (`Logistic Regression`, `LinearSVC`, `Random Forest`) × 4 ขนาด `max_features` (`5,000`–`20,000`) × 3 รูปแบบตัดคำ (`Word`, `Subword`, `Word+Subword`):
+
+**ผลลัพธ์เปรียบเทียบบน Dev Set (`17,912` ข้อความ, Cell 8):**
+
+| Model | Max Features | Acc (Word) | F1-Macro (Word) | Acc (Subword) | F1-Macro (Subword) | Acc (Word+Subword) | F1-Macro (Word+Subword) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Logistic Regression | 15,000 | 0.8163 | 0.7215 | 0.8211 | 0.7300 | 0.8389 | 0.7507 |
+| **SVM (`LinearSVC`)** | **15,000** | **0.8310** | **0.7294** | **0.8436** | **0.7510** | **0.8444** | **0.7478** |
+| Random Forest | 15,000 | 0.7138 | 0.5964 | 0.7709 | 0.6635 | 0.7583 | 0.6558 |
+| Logistic Regression | 20,000 | 0.8189 | 0.7251 | 0.8236 | 0.7328 | 0.8407 | 0.7522 |
+| **SVM (`LinearSVC`)** | **20,000** | **0.8311** | **0.7291** | **0.8447** | **0.7522** | **0.8457** | **0.7504** |
+
+**เปรียบเทียบ Baseline SVM vs. Feature-Engineered `LinearSVC` (`55,018` มิติ):**
+- **Baseline SVM (TF-IDF Word 15k + Subword 30k):** Test Set Accuracy **`0.8440`**, Macro-F1 **`0.7479`**
+- **FE + `LinearSVC` (`src/features.py` 55,018 มิติ — Production):**
+  - **Dev Set (`17,912` ข้อความ):** Accuracy **`0.8486`**, Macro-F1 **`0.7544`**
+  - **Test Set (`34,730` ข้อความ):** Accuracy **`0.8471`**, Macro-F1 **`0.7523`**
+
+#### 1.4 เวิร์กโฟลว์การทดสอบบน GPU (`src/benchmark_gpu.py` & `GPU_Model_Benchmark_Colab.ipynb`)
+เพื่อเปรียบเทียบโมเดล Classical ML + Feature Engineering กับโมเดล Deep Learning / Gradient Boosting ขนาดใหญ่ ทีมได้สร้างสคริปต์ `src/benchmark_gpu.py` และ Notebook `GPU_Model_Benchmark_Colab.ipynb` สำหรับรันบน **Google Colab GPU (T4 / L4 / A100)** โดยแบ่งเป็น 2 การทดลอง:
+- **Experiment A (`MiniLM-L12-v2 + 18 FE + XGBoost GPU`):** ใช้ Dense Embedding 384 มิติจาก `paraphrase-multilingual-MiniLM-L12-v2` รวมกับ 18 Engineered Features (`402` มิติ) แล้วฝึก `XGBClassifier(tree_method="hist", device="cuda", n_estimators=400, max_depth=8, learning_rate=0.08)`
+- **Experiment B (`Fine-tuned xlm-roberta-base GPU BF16`):** Fine-tune โมเดล Transformer 2 ภาษาด้วย `torch.amp.autocast("cuda", dtype=torch.bfloat16)` (`max_length=128`, `batch_size=32`, `lr=2e-5`, `epochs=2`, Class-weighted `CrossEntropyLoss`) และบันทึกผลลัพธ์ลง `experiments/gpu_benchmark_results.json` (while Production ยังคงใช้โมเดล Hybrid ขนาด ~3 MB เพื่อความเร็วและไม่ต้องพึ่ง GPU)
+
+---
+
+### Stage 2: การสร้างดัชนีและการค้นคืนคู่มือ (`src/index_builder.py` & `src/rag.py`)
+1. **การอ่าน PDF และระบบซ่อมภาษาไทย:**
+   - อ่านไฟล์ PDF จาก `manuals/` ด้วย `PyPDFLoader` และตรวจสอบความสมบูรณ์ด้วย `is_readable_text()` (ต้องมีอักขระไทย ≥ 25 ตัว หรือคำอังกฤษ ≥ 15 คำ และมีหน้าที่อ่านได้ ≥ 30% ของเอกสาร)
+   - หากเป็นไฟล์ภาพสแกน จะสลับไปใช้ **Gemini Multimodal OCR (`extract_pdf_with_gemini_ocr`)** โดยลองตามลำดับ `["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash"]`
+   - ข้อความทั้งหมดผ่าน `repair_thai_pdf_text()` เพื่อแปลงรหัส **Thai PUA (`\uf700`–`\uf71a`)** จากฟอนต์ไทยรุ่นเก่า, ทำ `unicodedata.normalize("NFKC", ...)`, และซ่อมสระอำ (`\ufffdา`, `\u0e4dา`) ให้เป็นข้อความภาษาไทยมาตรฐาน
+2. **การตัดแบ่งเนื้อหา (Chunking):**
+   - ใช้ `RecursiveCharacterTextSplitter(chunk_size=600, chunk_overlap=80, separators=["\n\n", "\n", " ", ""])`
+3. **Embedding & Vector Search:**
+   - โมเดลแปลงเวกเตอร์: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (รองรับการจับคู่ความหมายข้ามภาษาทั้งไทยและอังกฤษ)
+   - จัดเก็บใน `FAISS` (`faiss_disaster_index/`) และค้นคืน Top-`k` (`DEFAULT_TOP_K = 3`, ปรับได้ `1..10`)
+   - **Lazy Background Warmup:** ใน `src/server.py` (lifespan) เรียก `advisor.warmup_async()` เพื่อโหลดโมเดล Embedding และ FAISS ใน Background Thread ทำให้เซิร์ฟเวอร์เปิดพร้อมรับ Request ได้ทันทีภายใน < 1 วินาที (สามารถข้ามได้ด้วย `DISABLE_FAISS_WARMUP=1` สำหรับการทดสอบ)
+
+---
+
+### Stage 3: Hybrid Semantic Severity Verifier, คำแนะนำ และความปลอดภัยเชิงกำหนด (`src/rag.py` & `src/emergency_contacts.py`)
+1. **Hybrid Gemini 3.5 Flash Lite Semantic Severity Verifier (`src/rag.py`):**
+   - ใช้ `ChatGoogleGenerativeAI` โดยตั้งค่าเริ่มต้น `DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"` (ปรับเปลี่ยนได้ผ่าน `GEMINI_MODEL`) พร้อม `timeout=30`, `max_retries=3`, Exponential Backoff และ Automatic `404`/`NOT_FOUND` Fallback (`FALLBACK_GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash")`)
+   - **Structured JSON Verification (`PROMPT_TEMPLATE` + `_parse_gemini_json`):** สั่งให้ Gemini ตรวจสอบระดับความรุนแรงเบื้องต้นจาก SVM และคืนค่า `verified_severity`, `override_reason` และ `advice` ตามกติกาชัดเจน:
+     - ประโยคปฏิเสธ / ข่าวลวง / แจ้งเตือนผิดพลาด → `Low`
+     - คำเปรียบเปรย / สแลงที่ไม่ใช่ภัยพิบัติจริง → `Low`
+     - ภัยพิบัติหายาก / OOV ที่คุกคามชีวิตโดยนัย → `Critical` หรือ `High`
+     - การเปิดรับบริจาค อาสาสมัคร ถุงยังชีพ ศูนย์พักพิง (ไม่มีผู้ติดค้าง) → `Medium` (Explicit `Medium` Rubric)
+   - **ผลทดสอบ 20 Weird Thai Edge Cases:** ความแม่นยำเพิ่มขึ้นจาก **SVM-only `8/20 (40%)`** เป็น **Hybrid Semantic Verifier `18/20 (90%)`** (และมี Plain-text Fallback หาก JSON parse ไม่สำเร็จ รวมถึงอัปเดตเบอร์ฉุกเฉินตาม `verified_severity` อัตโนมัติ)
+2. **Deterministic Emergency Hotlines (`src/emergency_contacts.py`):**
+   - แทนที่จะให้ LLM ท่องจำเบอร์โทรฉุกเฉิน (ซึ่งเสี่ยงต่อการ Hallucinate เบอร์ผิด) ระบบใช้วิธี Inject เบอร์โทรฉุกเฉินที่ตรวจสอบแล้วแบบตายตัวเมื่อระดับความรุนแรงเป็น `Critical` หรือ `High` ได้แก่:
+     - **`1784`** — ปภ. สายด่วนนิรภัย (กรมป้องกันและบรรเทาสาธารณภัย)
+     - **`1669`** — การแพทย์ฉุกเฉิน (สถาบันการแพทย์ฉุกเฉินแห่งชาติ)
+     - **`191`** — เหตุด่วนเหตุร้าย (สำนักงานตำรวจแห่งชาติ)
+     - **`199`** — ดับเพลิงและกู้ภัย (สำนักป้องกันและบรรเทาสาธารณภัย)
+
+---
+
+## 5. การทดสอบและประกันคุณภาพ (Testing Strategy — Unit, API & Live SIT)
+
+ระบบมีชุดทดสอบอัตโนมัติรวม **37 Test Cases** ครอบคลุมตั้งแต่ระดับฟังก์ชันย่อยไปจนถึง Live Server Integration (`python -W error -m unittest discover -s tests -v`):
+
+| ไฟล์ทดสอบ | ขอบเขตการทดสอบ |
+| :--- | :--- |
+| `tests/test_preprocessing.py` | ทดสอบ `clean_text` (URL, `@mentions`, คงคำ `#hashtag` ทั้ง EN/TH เช่น `#น้ำท่วม`, ช่องว่าง, `None`/`NaN`) และ `map_severity` (11 คลาส -> 4 ระดับ, ยก `ValueError` เมื่อเจอค่าว่าง/ไม่รู้จัก) |
+| `tests/test_classifier.py` | ทดสอบการโหลด `.joblib` โดย **ต้องไม่มี Warning** (`scikit-learn==1.7.2`), ความถูกต้องของการทำนาย EN/TH, `probabilities`, การตรวจจับ OOV (`matched_features`, `low_confidence`), `FileNotFoundError` และ `ValueError` |
+| `tests/test_config_and_index.py` | ทดสอบค่าคงที่ใน `src/config.py` (`DEFAULT_GEMINI_MODEL`, `FALLBACK_GEMINI_MODELS`, `MAX_TEXT_LENGTH`), `load_env()` และ `repair_thai_pdf_text()` (ซ่อม Thai PUA, สระอำ, `\ufffd`) |
+| `tests/test_emergency_contacts.py` | ทดสอบ `get_emergency_contacts()` และ `get_emergency_contacts_list()` ว่าคืนเบอร์ฉุกเฉิน 4 หมายเลขสำหรับ `Critical`/`High` และคืนค่าว่างสำหรับ `Medium`/`Low` |
+| `tests/test_api.py` | ทดสอบ FastAPI `TestClient` ทุก Endpoint (`/`, `/api/health`, `/api/examples`, `/api/classify`, `/api/analyze`, `/api/analyze/stream`) รวมถึง Semantic Override, Plain-text Fallback และ Validation (`>5000` chars, `k` นอกช่วง `1..10`) |
+| `tests/test_sit.py` | **System Integration Tests (SIT-01 ถึง SIT-08):** เปิด Live Server จริงด้วย `app.py` ผ่าน Subprocess เพื่อทดสอบ Readiness, Static Assets, Bilingual HTTP Classification, Validation, Examples Sweep, Graceful Degradation, SSE Streaming Events (`svm` -> `faiss` -> `done`) และ Concurrent Requests (8 Threads พร้อมกัน) |

@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Disaster Triage &amp; Advisory | ระบบประเมินความรุนแรงภัยพิบัติ</title>
+  <meta name="description" content="ระบบประเมินความรุนแรงโพสต์ภัยพิบัติและแนะนำแนวทางรับมือ (TH / EN)" />
+
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("disaster-ui-theme");
+        document.documentElement.setAttribute("data-theme", saved === "dark" ? "dark" : "light");
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+      }
+    })();
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="page">
+    <!-- Minimal Top Bar -->
+    <header class="topbar" role="banner">
+      <div class="topbar-inner">
+        <div class="brand">
+          <h1 class="brand-title">Disaster Triage</h1>
+          <p class="brand-subtitle">ประเมินความรุนแรงและแนะนำแนวทางรับมือภัยพิบัติ</p>
+        </div>
+
+        <div class="topbar-right">
+          <button
+            id="status-cluster"
+            class="status-bar"
+            type="button"
+            aria-live="polite"
+            aria-label="สถานะระบบ — คลิกเพื่อรีเฟรช"
+            title="คลิกเพื่อตรวจสอบสถานะระบบล่าสุด"
+          >
+            <span id="status-svm" class="status-item status-idle" title="Linear SVM">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>SVM</span>
+            </span>
+            <span id="status-faiss" class="status-item status-idle" title="FAISS Knowledge Base">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>FAISS</span>
+            </span>
+            <span id="status-gemini" class="status-item status-idle" title="Google Gemini">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>Gemini</span>
+            </span>
+          </button>
+
+          <button
+            id="theme-toggle"
+            class="theme-toggle"
+            type="button"
+            aria-pressed="false"
+            aria-label="สลับโหมดสว่าง / มืด"
+            title="สลับโหมดสี (Light / Dark)"
+          >
+            <svg id="theme-icon-moon" class="theme-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M13.2 10.1A5.2 5.2 0 0 1 5.9 2.8a5.2 5.2 0 1 0 7.3 7.3Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+            </svg>
+            <svg id="theme-icon-sun" class="theme-icon hidden" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <circle cx="8" cy="8" r="2.8" stroke="currentColor" stroke-width="1.4" />
+              <path d="M8 1.8V3.2M8 12.8V14.2M1.8 8H3.2M12.8 8H14.2M3.6 3.6L4.6 4.6M11.4 11.4L12.4 12.4M12.4 3.6L11.4 4.6M4.6 11.4L3.6 12.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+            </svg>
+            <span id="theme-label">Dark</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main 2-Column Workspace -->
+    <main class="workspace" role="main">
+      <!-- Left Column: Input, Examples, Collapsible History -->
+      <section class="panel-left" aria-label="ข้อความแจ้งเหตุ">
+        <div class="surface">
+          <label for="post-input" class="field-label">ข้อความรายงานสถานการณ์ (ไทย / EN)</label>
+          <textarea
+            id="post-input"
+            class="textarea"
+            rows="6"
+            maxlength="5000"
+            aria-describedby="char-count"
+            placeholder="วางข้อความแจ้งเหตุภัยพิบัติที่นี่ เช่น แผ่นดินไหว น้ำท่วมฉับพลัน ไฟไหม้..."
+          ></textarea>
+
+          <div class="field-meta">
+            <span id="char-count" class="char-count" aria-live="polite">0 / 5,000</span>
+            <span class="shortcut-hint">Ctrl+Enter เพื่อวิเคราะห์</span>
+          </div>
+
+          <div id="input-error" class="error-bar hidden" role="alert" aria-live="polite">
+            <span id="input-error-text" class="error-text"></span>
+            <button id="btn-retry-request" class="btn-retry hidden" type="button">ลองใหม่</button>
+          </div>
+
+          <div class="actions">
+            <button id="btn-analyze" class="btn btn-primary" type="button">วิเคราะห์</button>
+            <button id="btn-classify" class="btn btn-secondary" type="button">ประเมินเร็ว (SVM)</button>
+            <button id="btn-clear" class="btn btn-text" type="button">ล้าง</button>
+          </div>
+        </div>
+
+        <!-- Compact Example Buttons -->
+        <div class="section-block">
+          <div class="section-label">ตัวอย่างข้อความ</div>
+          <div id="examples-status" class="muted-text" aria-live="polite">กำลังโหลดตัวอย่าง...</div>
+          <div id="examples-list" class="example-row" aria-live="polite"></div>
+        </div>
+
+        <!-- Quiet Collapsible Recent History -->
+        <details id="history-details" class="disclosure">
+          <summary class="disclosure-summary">
+            <span>ประวัติล่าสุด (<span id="history-count">0</span>)</span>
+            <span class="disclosure-chevron" aria-hidden="true">▾</span>
+          </summary>
+          <div class="disclosure-body">
+            <div id="history-list" class="history-list" aria-live="polite"></div>
+            <div class="history-footer">
+              <button id="btn-clear-history" class="link-danger hidden" type="button">ล้างประวัติทั้งหมด</button>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- Right Column: 3-Step Pipeline Flow + Progressive Results -->
+      <section class="panel-right" aria-label="ผลการวิเคราะห์">
+        <!-- Clean 3-Step Pipeline Flow Stepper -->
+        <div id="pipeline-stepper" class="surface stepper-card" aria-live="polite" aria-busy="false">
+          <ol class="stepper-grid" aria-label="ขั้นตอนการวิเคราะห์ 3 ขั้นตอน">
+            <li id="step-svm" class="step-item" data-state="idle">
+              <span class="step-icon" aria-hidden="true">
+                <span class="step-num">1</span>
+                <span class="step-spinner"></span>
+                <svg class="step-check" viewBox="0 0 12 12" fill="none">
+                  <path d="M2.5 6.2L5 8.7L9.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span class="step-warn-dot"></span>
+                <span class="step-skip-dash">–</span>
+              </span>
+              <span class="step-meta">
+                <span class="step-label">SVM ประเมินระดับ</span>
+                <span id="step-svm-time" class="step-time">พร้อม</span>
+              </span>
+            </li>
+
+            <li id="step-faiss" class="step-item" data-state="idle">
+              <span class="step-icon" aria-hidden="true">
+                <span class="step-num">2</span>
+                <span class="step-spinner"></span>
+                <svg class="step-check" viewBox="0 0 12 12" fill="none">
+                  <path d="M2.5 6.2L5 8.7L9.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span class="step-warn-dot"></span>
+                <span class="step-skip-dash">–</span>
+              </span>
+              <span class="step-meta">
+                <span class="step-label">FAISS ค้นหาคู่มือ</span>
+                <span id="step-faiss-time" class="step-time">รอ</span>
+              </span>
+            </li>
+
+            <li id="step-gemini" class="step-item" data-state="idle">
+              <span class="step-icon" aria-hidden="true">
+                <span class="step-num">3</span>
+                <span class="step-spinner"></span>
+                <svg class="step-check" viewBox="0 0 12 12" fill="none">
+                  <path d="M2.5 6.2L5 8.7L9.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span class="step-warn-dot"></span>
+                <span class="step-skip-dash">–</span>
+              </span>
+              <span class="step-meta">
+                <span class="step-label">Gemini สรุปคำแนะนำ</span>
+                <span id="step-gemini-time" class="step-time">รอ</span>
+              </span>
+            </li>
+          </ol>
+
+          <div class="stepper-track" aria-hidden="true">
+            <div id="pipeline-progress-fill" class="stepper-fill"></div>
+          </div>
+        </div>
+
+        <!-- Minimal Empty State -->
+        <div id="empty-state" class="surface empty-box">
+          <p class="empty-text">
+            วางข้อความแจ้งเหตุทางซ้าย หรือเลือกตัวอย่างด้านล่าง แล้วกด <strong>วิเคราะห์</strong> เพื่อประเมินความรุนแรงและรับคำแนะนำการรับมือ
+          </p>
+        </div>
+
+        <!-- Results Stack (Progressive Reveal) -->
+        <div id="results-container" class="results-stack hidden" aria-live="polite">
+          <!-- 1. Severity Block -->
+          <article id="severity-card" class="surface hidden">
+            <div class="result-top">
+              <div class="tier-group">
+                <span id="severity-badge" class="tier-badge tier-low">Low</span>
+                <span id="severity-th-label" class="tier-th">ความรุนแรงต่ำ</span>
+              </div>
+              <span id="latency-pill" class="latency-text">0 ms</span>
+            </div>
+
+            <p id="severity-explanation" class="severity-desc"></p>
+
+            <div id="low-confidence-note" class="severity-note severity-note-oov hidden" role="status" aria-live="polite">
+              <span class="note-dot" aria-hidden="true"></span>
+              <span id="low-confidence-text"></span>
+            </div>
+
+            <div id="severity-override-note" class="severity-note severity-note-override hidden" role="status" aria-live="polite">
+              <div id="severity-override-title" class="override-title"></div>
+              <div id="severity-override-reason" class="override-reason"></div>
+            </div>
+
+            <div id="score-bars" class="score-list"></div>
+
+            <div id="upgrade-analyze-row" class="upgrade-row hidden">
+              <span class="muted-text">โหมดประเมินเร็ว (SVM)</span>
+              <button id="btn-upgrade-analyze" class="link-action" type="button">วิเคราะห์พร้อมคำแนะนำจากคู่มือ →</button>
+            </div>
+          </article>
+
+          <!-- 2. Emergency Contacts (Critical / High only) -->
+          <article id="emergency-section" class="surface hidden" aria-label="สายด่วนฉุกเฉิน">
+            <div class="block-header">
+              <h2 class="block-title">สายด่วนฉุกเฉิน (ประเทศไทย)</h2>
+              <span class="muted-text">คลิกเพื่อคัดลอก</span>
+            </div>
+            <div id="emergency-grid" class="hotline-grid"></div>
+          </article>
+
+          <!-- Quiet Inline Streaming Status Note (between stages) -->
+          <div id="stream-pending-note" class="surface pending-note hidden" role="status" aria-live="polite">
+            <span class="pending-spinner" aria-hidden="true"></span>
+            <span id="stream-pending-text" class="pending-text">กำลังประมวลผล...</span>
+          </div>
+
+          <!-- 3. AI Advice Block -->
+          <article id="advice-section" class="surface hidden">
+            <div class="block-header">
+              <h2 class="block-title">แนวทางรับมือและคำแนะนำ</h2>
+              <button id="btn-copy-advice" class="btn-subtle" type="button">คัดลอก</button>
+            </div>
+
+            <div id="gemini-warning" class="notice-bar hidden" role="status" aria-live="polite">
+              <span class="notice-title">ไม่สามารถสรุปคำแนะนำด้วย Gemini ได้ในขณะนี้</span>
+              <span id="gemini-warning-detail" class="notice-detail"></span>
+            </div>
+
+            <div id="advice-content" class="markdown-body"></div>
+          </article>
+
+          <!-- 4. Manual References (Collapsed by default) -->
+          <details id="docs-details" class="disclosure hidden">
+            <summary class="disclosure-summary">
+              <span>เอกสารคู่มืออ้างอิง (<span id="docs-count-badge">0</span>)</span>
+              <span class="disclosure-chevron" aria-hidden="true">▾</span>
+            </summary>
+            <div id="docs-list" class="disclosure-body docs-list"></div>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

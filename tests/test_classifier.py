@@ -1,0 +1,64 @@
+import unittest
+import warnings
+
+from src.classifier import DisasterSeverityClassifier
+
+VALID_TIERS = {"Critical", "High", "Medium", "Low"}
+
+
+class TestDisasterSeverityClassifier(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            cls.classifier = DisasterSeverityClassifier()
+        cls.load_warnings = caught
+
+    def test_loads_with_zero_warnings(self):
+        self.assertEqual(
+            self.load_warnings,
+            [],
+            f"Expected zero warnings when loading joblib artifacts, got: {self.load_warnings}",
+        )
+
+    def test_predict_english_and_thai_posts(self):
+        samples = [
+            "Building collapsed in the city, people are trapped inside and need medical rescue!",
+            "น้ำท่วมหนักมาก มีผู้ติดค้างอยู่ในบ้าน ต้องการเรืออพยพด่วน",
+            "Praying for everyone affected by the storm.",
+        ]
+        for text in samples:
+            res = self.classifier.predict(text)
+            self.assertIn(res["severity"], VALID_TIERS)
+            self.assertTrue(res["cleaned_text"])
+            self.assertEqual(set(res["decision_scores"].keys()), VALID_TIERS)
+            self.assertEqual(set(res["probabilities"].keys()), VALID_TIERS)
+            self.assertAlmostEqual(sum(res["probabilities"].values()), 1.0, places=5)
+            for prob in res["probabilities"].values():
+                self.assertGreaterEqual(prob, 0.0)
+                self.assertLessEqual(prob, 1.0)
+            self.assertEqual(set(res["matched_features"].keys()), {"word", "subword", "total"})
+            self.assertEqual(
+                res["matched_features"]["total"],
+                res["matched_features"]["word"] + res["matched_features"]["subword"],
+            )
+            self.assertIsInstance(res["low_confidence"], bool)
+
+    def test_oov_thai_post_triggers_low_confidence(self):
+        res = self.classifier.predict("อุกกาบาตตกที่หอไอ่พี")
+        self.assertTrue(res["low_confidence"])
+        self.assertEqual(res["matched_features"]["word"], 0)
+        self.assertLess(res["matched_features"]["total"], 15)
+
+    def test_missing_artifact_raises_file_not_found(self):
+        with self.assertRaises(FileNotFoundError):
+            DisasterSeverityClassifier(model_path="nonexistent_model.joblib")
+
+    def test_empty_input_raises_value_error(self):
+        for bad in ["", "   "]:
+            with self.assertRaises(ValueError):
+                self.classifier.predict(bad)
+
+
+if __name__ == "__main__":
+    unittest.main()
