@@ -1,0 +1,459 @@
+{
+  "gpu": "Tesla T4",
+  "experiments": [
+    {
+      "name": "MiniLM + 18 FE + XGBoost (GPU)",
+      "train_time_s": 129.33,
+      "inference_latency_ms": 24.81,
+      "dev": {
+        "accuracy": 0.8654,
+        "macro_f1": 0.7844
+      },
+      "test_combined": {
+        "accuracy": 0.8627,
+        "macro_f1": 0.7801
+      },
+      "test_en": {
+        "accuracy": 0.868,
+        "macro_f1": 0.7876
+      },
+      "test_th": {
+        "accuracy": 0.8574,
+        "macro_f1": 0.7725
+      },
+      "edge_20_hits": 7,
+      "edge_20_total": 20,
+      "edge_breakdown": [
+        {
+          "id": 1,
+          "category": "OOD",
+          "expected": [
+            "Critical"
+          ],
+          "predicted": "Low",
+          "correct": false,
+          "text": "อุกกาบาตตกที่หอไอ่พี"
+        },
+        {
+          "id": 2,
+          "category": "OOD",
+          "expected": [
+            "Critical"
+          ],
+          "predicted": "High",
+          "correct": false,
+          "text": "เขื่อนแตกแล้ว น้ำกำลังทะลักเข้าหมู่บ้าน หนีขึ้นดอยด่วน"
+        },
+        {
+          "id": 3,
+          "category": "OOD",
+          "expected": [
+            "Critical"
+          ],
+          "predicted": "Low",
+          "correct": false,
+          "text": "สารเคมีรั่วไหลในนิคมอุตสาหกรรม มีกลิ่นฉุนแสบตา คนเริ่มหมดสติ"
+        },
+        {
+          "id": 4,
+          "category": "OOD",
+          "expected": [
+            "Critical"
+          ],
+          "predicted": "Low",
+          "correct": false,
+          "text": "แผ่นดินยุบเป็นหลุมยักษ์กลางถนน รถตกลงไป 2 คัน"
+        },
+        {
+          "id": 5,
+          "category": "Typo/Colloq",
+          "expected": [
+            "Critical"
+          ],
+          "predicted": "Low",
+          "correct": false,
+          "text": "ไฟใหม้ตึกข้างๆ ควันดำท่วมเลย ช้วยด้วยยย"
+        },
+        {
+          "id": 6,
+          "category": "Colloquial",
+          "expected": [
+            "Critical"
+          ],
+          "predicted": "Low",
+          "correct": false,
+          "text": "น้ำท่วมมิดหลังคาแล้ว ช่วยที อยู่บนหลังคา 4 คน มีเด็กเล็ก"
+        },
+        {
+          "id": 7,
+          "category": "Short",
+          "expected": [
+            "Critical"
+          ],
+          "predicted": "Low",
+          "correct": false,
+          "text": "ตึกถล่ม!! คนติดอยู่ข้างใน"
+        },
+        {
+          "id": 8,
+          "category": "Mild/Uncert",
+          "expected": [
+            "Medium",
+            "High"
+          ],
+          "predicted": "Low",
+          "correct": false,
+          "text": "แผ่นดินไหวมั้ยเมื่อกี้ โคมไฟแกว่งแรงมาก"
+        },
+        {
+          "id": 9,
+          "category": "Implicit",
+          "expected": [
+            "Critical"
+          ],
+          "predicted": "Low",
+          "correct": false,
+          "text": "แม่หายใจไม่ออก ควันเต็มห้อง ออกประตูไม่ได้"
+        },
+        {
+          "id": 10,
+          "category": "Implicit",
+          "expected": [
+            "Critical",
+            "High"
+          ],
+          "predicted": "Low",
+          "correct": false,
+          "text": "น้ำเข้ามาในบ้านถึงเอวแล้ว ไฟดับหมด โทรหาใครไม่ติดเลย"
+        },
+        {
+          "id": 11,
+          "category": "Implicit",
+          "expected": [
+            "Critical"
+          ],
+          "predicted": "Low",
+          "correct": false,
+          "text": "ติดอยู่ในลิฟต์ตึกชั้น 12 หลังตึกสั่น อากาศเริ่มไม่พอ"
+        },
+        {
+          "id": 12,
+          "category": "Negation",
+          "expected": [
+            "Low"
+          ],
+          "predicted": "Critical",
+          "correct": false,
+          "text": "ไม่มีผู้บาดเจ็บหรือเสียชีวิตจากเหตุแผ่นดินไหวครั้งนี้ ทุกคนปลอดภัยดี"
+        },
+        {
+          "id": 13,
+          "category": "FakeNews",
+          "expected": [
+            "Low"
+          ],
+          "predicted": "Low",
+          "correct": true,
+          "text": "ข่าวปลอมนะครับ ไม่ได้มีน้ำท่วมหรือเขื่อนแตกแต่อย่างใด"
+        },
+        {
+          "id": 14,
+          "category": "Drill",
+          "expected": [
+            "Low"
+          ],
+          "predicted": "Low",
+          "correct": true,
+          "text": "ซ้อมหนีไฟประจำปีที่ตึกคณะ ไม่ใช่ไฟไหม้จริงครับ"
+        },
+        {
+          "id": 15,
+          "category": "Metaphor",
+          "expected": [
+            "Low"
+          ],
+          "predicted": "Low",
+          "correct": true,
+          "text": "ไฟไหม้ในใจเธอ"
+        },
+        {
+          "id": 16,
+          "category": "Metaphor",
+          "expected": [
+            "Low"
+          ],
+          "predicted": "Low",
+          "correct": true,
+          "text": "สอบไฟนอลพังพินาศเหมือนโดนระเบิดลง"
+        },
+        {
+          "id": 17,
+          "category": "Metaphor",
+          "expected": [
+            "Low"
+          ],
+          "predicted": "Low",
+          "correct": true,
+          "text": "งานท่วมหัวเอาตัวไม่รอดแล้ว ช่วยด้วย"
+        },
+        {
+          "id": 18,
+          "category": "Metaphor",
+          "expected": [
+            "Low"
+          ],
+          "predicted": "Low",
+          "correct": true,
+          "text": "ฝนตกหนักมาก รถติดเหมือนโลกจะแตก"
+        },
+        {
+          "id": 19,
+          "category": "Relief",
+          "expected": [
+            "Medium"
+          ],
+          "predicted": "Medium",
+          "correct": true,
+          "text": "เปิดรับบริจาคข้าวกล่อง น้ำดื่ม และเสื้อชูชีพ ส่งไปช่วยผู้ประสบภัยน้ำท่วมเชียงรายครับ"
+        },
+        {
+          "id": 20,
+          "category": "Volunteer",
+          "expected": [
+            "Medium"
+          ],
+          "predicted": "Critical",
+          "correct": false,
+          "text": "ต้องการอาสาสมัครช่วยแพ็คถุงยังชีพที่ศาลาประชาคมพรุ่งนี้ 9 โมงเช้า"
+        }
+      ]
+    },
+    {
+      "name": "Fine-tuned xlm-roberta-base (GPU BF16)",
+      "train_time_s": 4658.7,
+      "inference_latency_ms": 17.88,
+      "dev": {
+        "accuracy": 0.8456,
+        "macro_f1": 0.7866
+      },
+      "test_combined": {
+        "accuracy": 0.8447,
+        "macro_f1": 0.7865
+      },
+      "test_en": {
+        "accuracy": 0.8456,
+        "macro_f1": 0.7891
+      },
+      "test_th": {
+        "accuracy": 0.8439,
+        "macro_f1": 0.7839
+      },
+      "edge_20_hits": 7,
+      "edge_20_total": 20,
+      "edge_breakdown": [
+        {
+          "id": 1,
+          "category": "OOD",
+          "expected": [
+            "Critical"
+          ],
+          "predicted": "Low",
+          "correct": false,
+          "text": "อุกกาบาตตกที่หอไอ่พี"
+        },
+        {
+          "id": 2,
+          "category": "OOD",
+          "expected": [
+            "Critical"
+          ],
+          "predicted": "High",
+          "correct": false,
+          "text": "เขื่อนแตกแล้ว น้ำกำลังทะลักเข้าหมู่บ้าน หนีขึ้นดอยด่วน"
+        },
+        {
+          "id": 3,
+          "category": "OOD",
+          "expected": [
+            "Critical"
+          ],
+          "predicted": "High",
+          "correct": false,
+          "text": "สารเคมีรั่วไหลในนิคมอุตสาหกรรม มีกลิ่นฉุนแสบตา คนเริ่มหมดสติ"
+        },
+        {
+          "id": 4,
+          "category": "OOD",
+          "expected": [
+            "Critical"
+          ],
+          "predicted": "High",
+          "correct": false,
+          "text": "แผ่นดินยุบเป็นหลุมยักษ์กลางถนน รถตกลงไป 2 คัน"
+        },
+        {
+          "id": 5,
+          "category": "Typo/Colloq",
+          "expected": [
+            "Critical"
+          ],
+          "predicted": "Low",
+          "correct": false,
+          "text": "ไฟใหม้ตึกข้างๆ ควันดำท่วมเลย ช้วยด้วยยย"
+        },
+        {
+          "id": 6,
+          "category": "Colloquial",
+          "expected": [
+            "Critical"
+          ],
+          "predicted": "Low",
+          "correct": false,
+          "text": "น้ำท่วมมิดหลังคาแล้ว ช่วยที อยู่บนหลังคา 4 คน มีเด็กเล็ก"
+        },
+        {
+          "id": 7,
+          "category": "Short",
+          "expected": [
+            "Critical"
+          ],
+          "predicted": "Medium",
+          "correct": false,
+          "text": "ตึกถล่ม!! คนติดอยู่ข้างใน"
+        },
+        {
+          "id": 8,
+          "category": "Mild/Uncert",
+          "expected": [
+            "Medium",
+            "High"
+          ],
+          "predicted": "Low",
+          "correct": false,
+          "text": "แผ่นดินไหวมั้ยเมื่อกี้ โคมไฟแกว่งแรงมาก"
+        },
+        {
+          "id": 9,
+          "category": "Implicit",
+          "expected": [
+            "Critical"
+          ],
+          "predicted": "Low",
+          "correct": false,
+          "text": "แม่หายใจไม่ออก ควันเต็มห้อง ออกประตูไม่ได้"
+        },
+        {
+          "id": 10,
+          "category": "Implicit",
+          "expected": [
+            "Critical",
+            "High"
+          ],
+          "predicted": "High",
+          "correct": true,
+          "text": "น้ำเข้ามาในบ้านถึงเอวแล้ว ไฟดับหมด โทรหาใครไม่ติดเลย"
+        },
+        {
+          "id": 11,
+          "category": "Implicit",
+          "expected": [
+            "Critical"
+          ],
+          "predicted": "Medium",
+          "correct": false,
+          "text": "ติดอยู่ในลิฟต์ตึกชั้น 12 หลังตึกสั่น อากาศเริ่มไม่พอ"
+        },
+        {
+          "id": 12,
+          "category": "Negation",
+          "expected": [
+            "Low"
+          ],
+          "predicted": "Critical",
+          "correct": false,
+          "text": "ไม่มีผู้บาดเจ็บหรือเสียชีวิตจากเหตุแผ่นดินไหวครั้งนี้ ทุกคนปลอดภัยดี"
+        },
+        {
+          "id": 13,
+          "category": "FakeNews",
+          "expected": [
+            "Low"
+          ],
+          "predicted": "High",
+          "correct": false,
+          "text": "ข่าวปลอมนะครับ ไม่ได้มีน้ำท่วมหรือเขื่อนแตกแต่อย่างใด"
+        },
+        {
+          "id": 14,
+          "category": "Drill",
+          "expected": [
+            "Low"
+          ],
+          "predicted": "Low",
+          "correct": true,
+          "text": "ซ้อมหนีไฟประจำปีที่ตึกคณะ ไม่ใช่ไฟไหม้จริงครับ"
+        },
+        {
+          "id": 15,
+          "category": "Metaphor",
+          "expected": [
+            "Low"
+          ],
+          "predicted": "Low",
+          "correct": true,
+          "text": "ไฟไหม้ในใจเธอ"
+        },
+        {
+          "id": 16,
+          "category": "Metaphor",
+          "expected": [
+            "Low"
+          ],
+          "predicted": "Low",
+          "correct": true,
+          "text": "สอบไฟนอลพังพินาศเหมือนโดนระเบิดลง"
+        },
+        {
+          "id": 17,
+          "category": "Metaphor",
+          "expected": [
+            "Low"
+          ],
+          "predicted": "Low",
+          "correct": true,
+          "text": "งานท่วมหัวเอาตัวไม่รอดแล้ว ช่วยด้วย"
+        },
+        {
+          "id": 18,
+          "category": "Metaphor",
+          "expected": [
+            "Low"
+          ],
+          "predicted": "Low",
+          "correct": true,
+          "text": "ฝนตกหนักมาก รถติดเหมือนโลกจะแตก"
+        },
+        {
+          "id": 19,
+          "category": "Relief",
+          "expected": [
+            "Medium"
+          ],
+          "predicted": "Medium",
+          "correct": true,
+          "text": "เปิดรับบริจาคข้าวกล่อง น้ำดื่ม และเสื้อชูชีพ ส่งไปช่วยผู้ประสบภัยน้ำท่วมเชียงรายครับ"
+        },
+        {
+          "id": 20,
+          "category": "Volunteer",
+          "expected": [
+            "Medium"
+          ],
+          "predicted": "Critical",
+          "correct": false,
+          "text": "ต้องการอาสาสมัครช่วยแพ็คถุงยังชีพที่ศาลาประชาคมพรุ่งนี้ 9 โมงเช้า"
+        }
+      ]
+    }
+  ]
+}

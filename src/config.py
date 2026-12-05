@@ -31,6 +31,26 @@ def get_default_gemini_model() -> str:
     return os.getenv("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL
 
 
+def resolve_embedding_model_path(model_name: str = DEFAULT_EMBEDDING_MODEL) -> str:
+    """Resolve a cached HuggingFace snapshot path locally when available to avoid unnecessary hub calls."""
+    if not model_name or Path(model_name).is_dir():
+        return model_name
+    try:
+        from huggingface_hub import snapshot_download
+
+        return snapshot_download(model_name, local_files_only=True)
+    except Exception:
+        return model_name
+
+
+def load_huggingface_embeddings(model_name: str = DEFAULT_EMBEDDING_MODEL):
+    """Instantiate HuggingFaceEmbeddings, preferring local cached snapshots when present."""
+    from langchain_community.embeddings import HuggingFaceEmbeddings
+
+    resolved = resolve_embedding_model_path(model_name)
+    return HuggingFaceEmbeddings(model_name=resolved)
+
+
 def load_env(env_path: str | Path | None = None) -> bool:
     """Load environment variables from .env (UTF-8-sig safe) without overwriting existing vars."""
     target = Path(env_path) if env_path is not None else PROJECT_ROOT / ".env"

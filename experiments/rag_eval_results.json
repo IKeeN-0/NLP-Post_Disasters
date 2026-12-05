@@ -1,0 +1,152 @@
+{
+  "k": 3,
+  "num_queries": 12,
+  "hit_at_k": 0.6667,
+  "mrr": 0.5,
+  "details": [
+    {
+      "id": "q01",
+      "query": "น้ำท่วมฉับพลันต้องเตรียมตัวและอพยพอย่างไร",
+      "expected_source_contains": "อุทกภัย",
+      "retrieved_sources": [
+        "คู่มือเตรียมพร้อมรองรับสถานการณ์อุทกภัย.pdf",
+        "คู่มือรับมือทั้งหมด.pdf",
+        "คู่มือรับมือทั้งหมด.pdf"
+      ],
+      "hit_rank": 1,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "q02",
+      "query": "How to prepare an emergency kit for severe flooding",
+      "expected_source_contains": "อุทกภัย",
+      "retrieved_sources": [
+        "คู่มือรับมือทั้งหมด.pdf",
+        "คู่มือเตรียมพร้อมรองรับสถานการณ์อุทกภัย.pdf",
+        "คู่มือเตรียมพร้อมรองรับสถานการณ์อุทกภัย.pdf"
+      ],
+      "hit_rank": 2,
+      "reciprocal_rank": 0.5
+    },
+    {
+      "id": "q03",
+      "query": "เกิดแผ่นดินไหวในอาคารควรทำอย่างไร หมอบ ป้อง เกาะ",
+      "expected_source_contains": "แผ่นดินไหว",
+      "retrieved_sources": [
+        "คู่มือรับมือทั้งหมด.pdf",
+        "คู่มือรับมือทั้งหมด.pdf",
+        "คู่มือรับมือทั้งหมด.pdf"
+      ],
+      "hit_rank": null,
+      "reciprocal_rank": 0.0
+    },
+    {
+      "id": "q04",
+      "query": "Earthquake safety drop cover and hold on inside building",
+      "expected_source_contains": "แผ่นดินไหว",
+      "retrieved_sources": [
+        "คู่มือรับมือทั้งหมด.pdf",
+        "คู่มือรับมือทั้งหมด.pdf",
+        "คู่มือรับมือทั้งหมด.pdf"
+      ],
+      "hit_rank": null,
+      "reciprocal_rank": 0.0
+    },
+    {
+      "id": "q05",
+      "query": "ไฟไหม้ในอาคารมีควันมากต้องหนีไฟอย่างไร",
+      "expected_source_contains": "ไฟไหม้",
+      "retrieved_sources": [
+        "คู่มือเอาตัวรอดไฟไหม้.pdf",
+        "คู่มือรับมือทั้งหมด.pdf",
+        "คู่มือรับมือทั้งหมด.pdf"
+      ],
+      "hit_rank": 1,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "q06",
+      "query": "Fire escape safety when trapped in smoke-filled room",
+      "expected_source_contains": "ไฟไหม้",
+      "retrieved_sources": [
+        "คู่มือเอาตัวรอดไฟไหม้.pdf",
+        "คู่มือรับมือทั้งหมด.pdf",
+        "คู่มือรับมือทั้งหมด.pdf"
+      ],
+      "hit_rank": 1,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "q07",
+      "query": "ไฟฟ้าดับและน้ำท่วมขังควรระวังอันตรายจากไฟดูดอย่างไร",
+      "expected_source_contains": "อุทกภัย",
+      "retrieved_sources": [
+        "คู่มือรับมือทั้งหมด.pdf",
+        "คู่มือรับมือทั้งหมด.pdf",
+        "คู่มือรับมือทั้งหมด.pdf"
+      ],
+      "hit_rank": null,
+      "reciprocal_rank": 0.0
+    },
+    {
+      "id": "q08",
+      "query": "หลังแผ่นดินไหวควรระวังอาฟเตอร์ช็อกและแก๊สรั่วอย่างไร",
+      "expected_source_contains": "แผ่นดินไหว",
+      "retrieved_sources": [
+        "คู่มือรับมือทั้งหมด.pdf",
+        "คู่มือเอาตัวรอดแผ่นดินไหว.pdf",
+        "คู่มือรับมือทั้งหมด.pdf"
+      ],
+      "hit_rank": 2,
+      "reciprocal_rank": 0.5
+    },
+    {
+      "id": "q09",
+      "query": "การใช้ถังดับเพลิงเบื้องต้นเมื่อเกิดเหตุเพลิงไหม้",
+      "expected_source_contains": "ไฟไหม้",
+      "retrieved_sources": [
+        "คู่มือรับมือทั้งหมด.pdf",
+        "คู่มือเอาตัวรอดไฟไหม้.pdf",
+        "คู่มือเอาตัวรอดไฟไหม้.pdf"
+      ],
+      "hit_rank": 2,
+      "reciprocal_rank": 0.5
+    },
+    {
+      "id": "q10",
+      "query": "การปฐมพยาบาลและการเตรียมรับมือภัยพิบัติทั่วไป",
+      "expected_source_contains": "คู่มือรับมือทั้งหมด",
+      "retrieved_sources": [
+        "คู่มือรับมือทั้งหมด.pdf",
+        "คู่มือเอาตัวรอดไฟไหม้.pdf",
+        "คู่มือเอาตัวรอดไฟไหม้.pdf"
+      ],
+      "hit_rank": 1,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "q11",
+      "query": "Emergency contact numbers and disaster preparedness checklist",
+      "expected_source_contains": "คู่มือรับมือทั้งหมด",
+      "retrieved_sources": [
+        "คู่มือเตรียมพร้อมรองรับสถานการณ์อุทกภัย.pdf",
+        "คู่มือรับมือทั้งหมด.pdf",
+        "คู่มือเอาตัวรอดไฟไหม้.pdf"
+      ],
+      "hit_rank": 2,
+      "reciprocal_rank": 0.5
+    },
+    {
+      "id": "q12",
+      "query": "การเอาตัวรอดเมื่อติดอยู่ในลิฟต์หรืออาคารหลังแผ่นดินไหว",
+      "expected_source_contains": "แผ่นดินไหว",
+      "retrieved_sources": [
+        "คู่มือรับมือทั้งหมด.pdf",
+        "คู่มือรับมือทั้งหมด.pdf",
+        "คู่มือรับมือทั้งหมด.pdf"
+      ],
+      "hit_rank": null,
+      "reciprocal_rank": 0.0
+    }
+  ]
+}

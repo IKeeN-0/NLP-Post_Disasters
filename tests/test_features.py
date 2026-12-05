@@ -13,7 +13,7 @@ class TestFeatures(unittest.TestCase):
         raw = "URGENT!! Building collapsed?! #FloodRelief #น้ำท่วม 123"
         mat = self.extractor.transform([raw]).toarray()[0]
         self.assertEqual(len(mat), 18)
-        self.assertEqual(mat[self.idx["excl_count"]], 2.0)
+        self.assertEqual(mat[self.idx["excl_count"]], 3.0)
         self.assertEqual(mat[self.idx["quest_count"]], 1.0)
         self.assertGreater(mat[self.idx["upper_ratio"]], 0.0)
         self.assertEqual(mat[self.idx["hashtag_count"]], 2.0)

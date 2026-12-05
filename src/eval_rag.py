@@ -5,7 +5,13 @@ import json
 import logging
 from pathlib import Path
 
-from src.config import DEFAULT_EMBEDDING_MODEL, FAISS_INDEX_DIR, PROJECT_ROOT, configure_logging
+from src.config import (
+    DEFAULT_EMBEDDING_MODEL,
+    FAISS_INDEX_DIR,
+    PROJECT_ROOT,
+    configure_logging,
+    load_huggingface_embeddings,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -35,10 +41,9 @@ def evaluate_rag_retrieval(
     if not index_dir.is_dir():
         raise FileNotFoundError(f"FAISS index directory not found: {index_dir}")
 
-    from langchain_community.embeddings import HuggingFaceEmbeddings
     from langchain_community.vectorstores import FAISS
 
-    embeddings = HuggingFaceEmbeddings(model_name=DEFAULT_EMBEDDING_MODEL)
+    embeddings = load_huggingface_embeddings(DEFAULT_EMBEDDING_MODEL)
     vector_db = FAISS.load_local(
         str(index_dir),
         embeddings,

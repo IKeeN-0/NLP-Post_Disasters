@@ -6,6 +6,8 @@ cd /d "%~dp0"
 set "PYTHON_EXE=python"
 if exist ".venv\Scripts\python.exe" (
     set "PYTHON_EXE=.venv\Scripts\python.exe"
+) else if exist "venv\Scripts\python.exe" (
+    set "PYTHON_EXE=venv\Scripts\python.exe"
 )
 
 if /I "%~1"=="--test" goto run_tests

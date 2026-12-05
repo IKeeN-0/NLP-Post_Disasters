@@ -18,6 +18,7 @@ from src.config import (
     PROJECT_ROOT,
     get_default_gemini_model,
     load_env,
+    load_huggingface_embeddings,
 )
 from src.emergency_contacts import get_emergency_contacts, get_emergency_contacts_list
 
@@ -125,14 +126,15 @@ class DisasterAdvisor:
         if self._vector_db is not None:
             return True
         if not self.index_dir.is_dir():
-            self._faiss_error = f"FAISS index directory not found: '{self.index_dir}'"
-            logger.warning(self._faiss_error)
+            err_msg = f"FAISS index directory not found: '{self.index_dir}'"
+            with self._lock:
+                self._faiss_error = err_msg
+            logger.warning(err_msg)
             return False
         try:
-            from langchain_community.embeddings import HuggingFaceEmbeddings
             from langchain_community.vectorstores import FAISS
 
-            embeddings = HuggingFaceEmbeddings(model_name=self.embedding_model)
+            embeddings = load_huggingface_embeddings(self.embedding_model)
             vector_db = FAISS.load_local(
                 str(self.index_dir),
                 embeddings,
@@ -398,6 +400,8 @@ class DisasterAdvisor:
                 })
             elif stage == "faiss":
                 merged["retrieved_docs"] = event["retrieved_docs"]
+                merged["faiss_ok"] = event["faiss_ok"]
+                merged["faiss_error"] = event["faiss_error"]
             elif stage == "done":
                 merged.update({
                     "svm_severity": event["svm_severity"],

@@ -9,10 +9,16 @@ $OutputEncoding = [System.Text.UTF8Encoding]::new()
 
 Set-Location -Path $PSScriptRoot
 
-$venvWin = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
-$venvUnix = Join-Path $PSScriptRoot ".venv/bin/python"
+$dotVenvWin = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
+$dotVenvUnix = Join-Path $PSScriptRoot ".venv/bin/python"
+$venvWin = Join-Path $PSScriptRoot "venv\Scripts\python.exe"
+$venvUnix = Join-Path $PSScriptRoot "venv/bin/python"
 
-if (Test-Path $venvWin) {
+if (Test-Path $dotVenvWin) {
+    $pythonExe = $dotVenvWin
+} elseif (Test-Path $dotVenvUnix) {
+    $pythonExe = $dotVenvUnix
+} elseif (Test-Path $venvWin) {
     $pythonExe = $venvWin
 } elseif (Test-Path $venvUnix) {
     $pythonExe = $venvUnix

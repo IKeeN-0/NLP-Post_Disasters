@@ -986,16 +986,16 @@
             <div class="kpi-label">ข้อความ 2 ภาษา EN+TH<br />(122,470 / 17,912 / 34,730)</div>
           </div>
           <div class="kpi-tile">
-            <div class="kpi-value">0.8471 / 0.7523</div>
-            <div class="kpi-label">FE + SVM Test Acc / Macro-F1<br />(Dev 0.8486 / 0.7544)</div>
+            <div class="kpi-value">0.8475 / 0.7527</div>
+            <div class="kpi-label">FE + SVM Test Acc / Macro-F1<br />(Dev 0.8499 / 0.7557)</div>
           </div>
           <div class="kpi-tile">
-            <div class="kpi-value">40% → 90%</div>
-            <div class="kpi-label">20 Weird Thai Edge Cases<br />(SVM 8/20 → Hybrid 18/20)</div>
+            <div class="kpi-value">10/20 (50.0%)</div>
+            <div class="kpi-label">20 Weird Thai Edge Cases (SVM)<br />(RAG Hit@3 66.67% · MRR 0.5000)</div>
           </div>
           <div class="kpi-tile">
-            <div class="kpi-value">37 / 37 Pass</div>
-            <div class="kpi-label">Unit, API &amp; Live SIT<br />(55,018 dims · SIT-01–SIT-08)</div>
+            <div class="kpi-value">49 / 49 Pass</div>
+            <div class="kpi-label">Unit, API &amp; Live SIT (8 Files)<br />(55,018 dims · SIT-01–SIT-08)</div>
           </div>
         </div>
       </header>
@@ -1117,8 +1117,8 @@
             <line x1="232" y1="86" x2="232" y2="98" class="svg-arrow" marker-end="url(#arrow-solid)" />
 
             <rect x="34" y="100" width="396" height="36" rx="7" class="svg-node" />
-            <text x="232" y="116" text-anchor="middle" class="svg-text-title">Preprocessing (clean_text, map_severity)</text>
-            <text x="232" y="130" text-anchor="middle" class="svg-text-sub">URL/@mention strip · Keep #hashtag &amp; Thai · 11 → 4 Tiers</text>
+            <text x="232" y="116" text-anchor="middle" class="svg-text-title">Raw Text + map_severity() (11 → 4 Tiers)</text>
+            <text x="232" y="130" text-anchor="middle" class="svg-text-sub">Word/Subword: preprocessor=clean_text · 18 FE: Raw Text</text>
 
             <line x1="232" y1="136" x2="232" y2="148" class="svg-arrow" marker-end="url(#arrow-solid)" />
 
@@ -1252,7 +1252,7 @@
               </tr>
               <tr>
                 <td><code>src/index_builder.py</code></td>
-                <td>CLI สร้างฐานข้อมูล FAISS (<code>python -m src.index_builder</code>), <code>repair_thai_pdf_text()</code>, <code>is_readable_text()</code>, <code>extract_pdf_with_gemini_ocr()</code></td>
+                <td>CLI สร้างฐานข้อมูล FAISS (<code>python -m src.index_builder [--allow-partial]</code>), <code>repair_thai_pdf_text()</code>, <code>is_readable_text()</code>, <code>extract_pdf_with_gemini_ocr()</code> (ใช้ <code>get_default_gemini_model()</code> + <code>FALLBACK_GEMINI_MODELS</code> และป้องกันเขียนทับดัชนีเมื่อ OCR ล้มเหลว)</td>
               </tr>
               <tr>
                 <td><code>src/rag.py</code></td>
@@ -1292,7 +1292,7 @@
               </tr>
               <tr>
                 <td><code>tests/*.py</code></td>
-                <td>ชุดทดสอบ Unit Tests, API Tests และ Live Server System Integration Tests (รวม <code>37</code> tests)</td>
+                <td>ชุดทดสอบ Unit Tests, API Tests และ Live Server System Integration Tests (รวม <code>49</code> tests จาก 8 ไฟล์)</td>
               </tr>
             </tbody>
           </table>
@@ -1424,7 +1424,7 @@
         <h3 class="sub-heading">อธิบายการทำงานทีละขั้น ("ระบบคิดยังไง")</h3>
         <ol>
           <li><strong>ตรวจสอบความถูกต้องของ Input:</strong> <code>AnalyzeRequest</code> ใน <code>src/server.py</code> ตรวจว่า <code>text</code> ต้องไม่ว่างเปล่าและยาวไม่เกิน <code>MAX_TEXT_LENGTH = 5000</code> ตัวอักษร และ <code>k</code> ต้องอยู่ระหว่าง <code>1</code> ถึง <code>10</code></li>
-          <li><strong>Stage 1 — ประเมินความรุนแรงทันที + ตรวจจับ OOV (SVM):</strong> ข้อความผ่าน <code>clean_text()</code> → แปลงเป็นเวกเตอร์ <code>55,018</code> มิติด้วย <code>best_vectorizer.joblib</code> → ทำนายด้วย <code>best_svm_model.joblib</code> → คำนวณ <code>probabilities</code> ด้วย Softmax พร้อมนับ <code>matched_features</code> (<code>word</code> + <code>subword</code>) และประเมิน <code>low_confidence</code> (<code>matched_total &lt; 15</code> หรือ <code>matched_word == 0</code> หรือ <code>top_prob &lt; 0.55</code>) → หากผลเป็น <code>Critical</code> หรือ <code>High</code> จะดึงเบอร์ฉุกเฉินส่งกลับให้ UI ทันทีผ่าน SSE <code>stage: "svm"</code></li>
+          <li><strong>Stage 1 — ประเมินความรุนแรงทันที + ตรวจจับ OOV (SVM):</strong> ส่ง <strong>raw post text</strong> เข้าสู่ <code>best_vectorizer.joblib</code> (<code>FeatureUnion</code> <code>55,018</code> มิติ) โดยตรง — สาขา <code>word</code> (<code>20,000</code>) และ <code>subword</code> (<code>35,000</code>) จะเรียก <code>preprocessor=clean_text</code> ภายในโดยอัตโนมัติ ขณะที่สาขา <code>engineered</code> (<code>DisasterFeatureExtractor</code> + <code>MaxAbsScaler</code>, <code>18</code> ฟีเจอร์) ประมวลผลบนข้อความดิบเพื่อรักษาสัญญาณ <code>!</code>, <code>?</code>, ตัวพิมพ์ใหญ่ และ <code>#hashtag</code> → ทำนายด้วย <code>best_svm_model.joblib</code> → คำนวณ <code>probabilities</code> ด้วย Softmax พร้อมนับ <code>matched_features</code> (<code>word</code> + <code>subword</code>) และประเมิน <code>low_confidence</code> (<code>matched_total &lt; 15</code> หรือ <code>matched_word == 0</code> หรือ <code>top_prob &lt; 0.55</code>) → หากผลเป็น <code>Critical</code> หรือ <code>High</code> จะดึงเบอร์ฉุกเฉินส่งกลับให้ UI ทันทีผ่าน SSE <code>stage: "svm"</code></li>
           <li><strong>Stage 2 — ค้นหาคู่มือที่เกี่ยวข้อง (FAISS):</strong> เรียก <code>ensure_index_loaded()</code> (รอหาก Background Warmup กำลังทำงานอยู่) แล้วทำ Similarity Search หา <code>k</code> ย่อหน้าที่ใกล้เคียงที่สุดจาก <code>faiss_disaster_index/</code> ส่งกลับผ่าน SSE <code>stage: "faiss"</code> (หากโหลดไม่สำเร็จ ระบบจะไม่ล่ม แต่จะแนบ <code>faiss_error</code> และดำเนินการต่อ)</li>
           <li><strong>Stage 3 — ตรวจสอบความหมายเชิงลึกและสรุปคำแนะนำภาษาไทย (Hybrid Gemini Semantic Verifier):</strong> นำ <code>severity</code> เบื้องต้น, <code>news_text</code> และ <code>manual_context</code> ใส่ลงใน <code>PROMPT_TEMPLATE</code> เพื่อสั่งให้ Gemini คืนค่า JSON (<code>verified_severity</code>, <code>override_reason</code>, <code>advice</code>) ช่วยจับประโยคปฏิเสธ คำเปรียบเปรย ภัยพิบัติหายาก (OOV) และเกณฑ์ <code>Medium</code> พร้อมอัปเดต <code>emergency_contacts</code> ตาม <code>verified_severity</code> (หาก JSON parse ไม่ผ่านจะ Fallback เป็น Plain-text โดยไม่ Error) แล้วส่งผลลัพธ์สุดท้ายผ่าน SSE <code>stage: "done"</code></li>
         </ol>
@@ -1588,16 +1588,16 @@
                     <td class="num">0.7479</td>
                   </tr>
                   <tr>
-                    <td>FE + <code>LinearSVC</code> (<code>src/features.py</code> 55,018 dims) — Dev Set</td>
+                    <td>FE + <code>LinearSVC</code> (<code>src/features.py</code> 55,018 dims, 18/18 raw-text features) — Dev Set</td>
                     <td class="num">17,912</td>
-                    <td class="num">0.8486</td>
-                    <td class="num">0.7544</td>
+                    <td class="num">0.8499</td>
+                    <td class="num">0.7557</td>
                   </tr>
                   <tr class="row-highlight">
                     <td>FE + <code>LinearSVC</code> (<code>src/features.py</code> 55,018 dims — Production) — Test Set</td>
                     <td class="num">34,730</td>
-                    <td class="num">0.8471</td>
-                    <td class="num">0.7523</td>
+                    <td class="num">0.8475</td>
+                    <td class="num">0.7527</td>
                   </tr>
                 </tbody>
               </table>
@@ -1616,13 +1616,15 @@
               <ul>
                 <li>Dense Embedding 384 มิติจาก <code>paraphrase-multilingual-MiniLM-L12-v2</code> + 18 Engineered Features = <code>402</code> มิติ</li>
                 <li><code>XGBClassifier(tree_method="hist", device="cuda", n_estimators=400, max_depth=8, learning_rate=0.08)</code></li>
+                <li><strong>ผลบน Tesla T4:</strong> Dev <code>0.8654</code> / <code>0.7844</code> · Test <code>0.8627</code> / <code>0.7801</code> · Edge <code>7/20</code> (<code>129.33s</code>, <code>24.81 ms</code>)</li>
               </ul>
             </div>
             <div class="info-box">
               <h4>Experiment B — <code>Fine-tuned xlm-roberta-base GPU BF16</code></h4>
               <ul>
                 <li>Fine-tune โมเดล Transformer 2 ภาษาด้วย <code>torch.amp.autocast("cuda", dtype=torch.bfloat16)</code></li>
-                <li><code>max_length=128</code>, <code>batch_size=32</code>, <code>lr=2e-5</code>, <code>epochs=2</code>, Class-weighted <code>CrossEntropyLoss</code></li>
+                <li><code>batch_size=64</code>, <code>max_length=96</code>, <code>lr=2e-5</code>, <code>epochs=2</code>, Class-weighted <code>CrossEntropyLoss</code></li>
+                <li><strong>ผลบน Tesla T4:</strong> Dev <code>0.8456</code> / <code>0.7866</code> · Test <code>0.8447</code> / <code>0.7865</code> · Edge <code>7/20</code> (<code>4,658.7s</code>, <code>17.88 ms</code>)</li>
               </ul>
             </div>
           </div>
@@ -1636,7 +1638,7 @@
               <strong>การอ่าน PDF และระบบซ่อมภาษาไทย:</strong>
               <ul>
                 <li>อ่านไฟล์ PDF จาก <code>manuals/</code> ด้วย <code>PyPDFLoader</code> และตรวจสอบความสมบูรณ์ด้วย <code>is_readable_text()</code> (ต้องมีอักขระไทย ≥ 25 ตัว หรือคำอังกฤษ ≥ 15 คำ และมีหน้าที่อ่านได้ ≥ 30% ของเอกสาร)</li>
-                <li>หากเป็นไฟล์ภาพสแกน จะสลับไปใช้ <strong>Gemini Multimodal OCR (<code>extract_pdf_with_gemini_ocr</code>)</strong> โดยลองตามลำดับ <code>["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash"]</code></li>
+                <li>หากเป็นไฟล์ภาพสแกน (เช่น <code>manuals/คู่มือเอาตัวรอดแผ่นดินไหว.pdf</code>) จะสลับไปใช้ <strong>Gemini Multimodal OCR (<code>extract_pdf_with_gemini_ocr</code>)</strong> โดยลอง <code>get_default_gemini_model()</code> ตามด้วย <code>FALLBACK_GEMINI_MODELS</code> (<code>("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash")</code> แบบไม่ซ้ำ) และมีตัวป้องกันไม่ให้เขียนทับดัชนีเดิม: หากมี PDF ที่อ่าน/OCR ไม่สำเร็จ (<code>failed_pdfs</code>) <code>build_faiss_index()</code> จะยก <code>RuntimeError</code> ก่อน <code>save_local()</code> เว้นแต่จะส่ง <code>--allow-partial</code> (<code>allow_partial=True</code>)</li>
                 <li>ข้อความทั้งหมดผ่าน <code>repair_thai_pdf_text()</code> เพื่อแปลงรหัส <strong>Thai PUA (<code>\uf700</code>–<code>\uf71a</code>)</strong> จากฟอนต์ไทยรุ่นเก่า, ทำ <code>unicodedata.normalize("NFKC", ...)</code>, และซ่อมสระอำ (<code>\ufffdา</code>, <code>\u0e4dา</code>) ให้เป็นข้อความภาษาไทยมาตรฐาน</li>
               </ul>
             </li>
@@ -1648,7 +1650,7 @@
               <strong>Embedding &amp; Vector Search:</strong>
               <ul>
                 <li>โมเดลแปลงเวกเตอร์: <code>sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2</code> (รองรับการจับคู่ความหมายข้ามภาษาทั้งไทยและอังกฤษ)</li>
-                <li>จัดเก็บใน <code>FAISS</code> (<code>faiss_disaster_index/</code>) และค้นคืน Top-<code>k</code> (<code>DEFAULT_TOP_K = 3</code>, ปรับได้ <code>1..10</code>)</li>
+                <li>จัดเก็บใน <code>FAISS</code> (<code>faiss_disaster_index/</code>) และค้นคืน Top-<code>k</code> (<code>DEFAULT_TOP_K = 3</code>, ปรับได้ <code>1..10</code>) — ผลประเมินด้วย <code>src/eval_rag.py</code> (12 คำถาม 2 ภาษา, <code>k=3</code>, <code>experiments/rag_eval_results.json</code>) ได้ <strong><code>Hit@3 = 66.67%</code> (<code>0.6667</code>)</strong> และ <strong><code>MRR = 0.5000</code></strong></li>
                 <li><strong>Lazy Background Warmup:</strong> ใน <code>src/server.py</code> (lifespan) เรียก <code>advisor.warmup_async()</code> เพื่อโหลดโมเดล Embedding และ FAISS ใน Background Thread ทำให้เซิร์ฟเวอร์เปิดพร้อมรับ Request ได้ทันทีภายใน &lt; 1 วินาที (สามารถข้ามได้ด้วย <code>DISABLE_FAISS_WARMUP=1</code> สำหรับการทดสอบ)</li>
               </ul>
             </li>
@@ -1677,8 +1679,11 @@
           <div class="callout">
             <div class="callout-title">ผลทดสอบ 20 Weird Thai Edge Cases (OOD, Negation, Metaphor, Colloquial Thai &amp; Code-Switching)</div>
             <p style="margin: 4px 0 0;">
-              ความแม่นยำเพิ่มขึ้นจาก <strong>SVM-only <code>8/20 (40%)</code></strong> เป็น <strong>Hybrid Semantic Verifier <code>18/20 (90%)</code></strong>
-              (เพิ่มขึ้น <code>+50%</code> โดยยังคง Latency ระดับมิลลิวินาทีในขั้น SVM และขนาดโมเดลเพียง ~3 MB)
+              โมเดล Production <strong>FE + SVM (18/18 raw-text features)</strong> ทำความแม่นยำได้ <strong><code>10/20 (50.0%)</code></strong>
+              (<code>experiments/edge_case_results.json</code>, เพิ่มขึ้นจาก Baseline SVM <code>8/20 (40%)</code>) และเมื่อเปิดใช้งาน
+              <strong>Hybrid Semantic Verifier (<code>--hybrid</code>)</strong> ร่วมกับ <code>GEMINI_API_KEY</code> ที่พร้อมใช้งาน ความแม่นยำใน benchmark เพิ่มเป็น
+              <strong><code>18/20 (90%)</code></strong> (ผลล่าสุดในไฟล์บันทึก <code>SVM-only = 10/20</code> โดยมี <code>hybrid_enabled: false</code>)
+              โดยยังคง Latency ระดับมิลลิวินาทีในขั้น SVM และขนาดโมเดลเพียง ~3 MB
             </p>
           </div>
 
@@ -1717,8 +1722,9 @@
       <section id="sec-testing" class="card doc-section">
         <h2 class="sec-heading"><span class="sec-num">05</span>การทดสอบและประกันคุณภาพ (Testing Strategy — Unit, API &amp; Live SIT)</h2>
         <p>
-          ระบบมีชุดทดสอบอัตโนมัติรวม <strong>37 Test Cases</strong> ครอบคลุมตั้งแต่ระดับฟังก์ชันย่อยไปจนถึง Live Server Integration
-          รันด้วยคำสั่ง <code>python -W error -m unittest discover -s tests -v</code>:
+          ระบบมีชุดทดสอบอัตโนมัติรวม <strong>49 Test Cases จาก 8 ไฟล์ทดสอบ</strong> ครอบคลุมตั้งแต่ระดับฟังก์ชันย่อยไปจนถึง Live Server Integration
+          รันได้ทั้ง <code>python -m pytest -v tests</code> และ <code>python -W error -m unittest discover -s tests -v</code>
+          (หรือผ่าน <code>run.bat --test</code> / <code>.\run.ps1 -Test</code> ซึ่งรองรับ <code>.venv</code> → <code>venv</code> fallback):
         </p>
 
         <div class="table-wrap">
@@ -1726,40 +1732,49 @@
             <thead>
               <tr>
                 <th>ไฟล์ทดสอบ</th>
+                <th class="num">จำนวน</th>
                 <th>ขอบเขตการทดสอบ</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td><code>tests/test_preprocessing.py</code></td>
+                <td class="num">5</td>
                 <td>ทดสอบ <code>clean_text</code> (URL, <code>@mentions</code>, คงคำ <code>#hashtag</code> ทั้ง EN/TH เช่น <code>#น้ำท่วม</code>, ช่องว่าง, <code>None</code>/<code>NaN</code>) และ <code>map_severity</code> (11 คลาส → 4 ระดับ, ยก <code>ValueError</code> เมื่อเจอค่าว่าง/ไม่รู้จัก)</td>
               </tr>
               <tr>
                 <td><code>tests/test_features.py</code></td>
+                <td class="num">3</td>
                 <td>ทดสอบ <code>DisasterFeatureExtractor</code> บน Raw Text (EN/TH) ครบ 18 ฟีเจอร์ (<code>excl_count</code>, <code>quest_count</code>, <code>upper_ratio</code>, <code>hashtag_count</code>, <code>net_critical</code> บนประโยคปฏิเสธ/อุปมา) และตรวจสอบ <code>build_feature_union()</code> ใช้ <code>preprocessor=clean_text</code> เฉพาะ TF-IDF</td>
               </tr>
               <tr>
                 <td><code>tests/test_classifier.py</code></td>
-                <td>ทดสอบการโหลด <code>.joblib</code> โดย <strong>ต้องไม่มี Warning</strong> (<code>scikit-learn==1.7.2</code>), ความถูกต้องของการทำนาย EN/TH, <code>probabilities</code>, การตรวจจับ OOV (<code>matched_features</code>, <code>low_confidence</code>), <code>FileNotFoundError</code> และ <code>ValueError</code></td>
+                <td class="num">6</td>
+                <td>ทดสอบการโหลด <code>.joblib</code> โดย <strong>ต้องไม่มี Warning</strong> (<code>scikit-learn==1.7.2</code>), ความถูกต้องของการทำนาย EN/TH, <code>probabilities</code>, การตรวจจับ OOV (<code>matched_features</code>, <code>low_confidence</code>), <code>FileNotFoundError</code>, <code>ValueError</code> และ regression check บน production <code>.joblib</code> (<code>_uses_raw_text_preprocessor() == True</code> และ raw-text features <code>&gt; 0</code>)</td>
               </tr>
               <tr>
                 <td><code>tests/test_rag.py</code></td>
+                <td class="num">4</td>
                 <td>ทดสอบ <code>DisasterAdvisor</code> ด้วย Mock: <code>_parse_gemini_json()</code> (JSON ปกติ, Fenced JSON, Invalid Tier, Plain-text Fallback), <code>&lt;user_post&gt;</code> Prompt-Injection Isolation, <code>404</code> Fallback ภายใต้ <code>self._lock</code> และ <code>429</code> Fast-fail</td>
               </tr>
               <tr>
                 <td><code>tests/test_config_and_index.py</code></td>
-                <td>ทดสอบค่าคงที่ใน <code>src/config.py</code> (<code>DEFAULT_GEMINI_MODEL</code>, <code>FALLBACK_GEMINI_MODELS</code>, <code>MAX_TEXT_LENGTH</code>), <code>load_env()</code> และ <code>repair_thai_pdf_text()</code> (ซ่อม Thai PUA, สระอำ, <code>\ufffd</code>)</td>
+                <td class="num">8</td>
+                <td>ทดสอบค่าคงที่ใน <code>src/config.py</code> (<code>DEFAULT_GEMINI_MODEL</code>, <code>get_default_gemini_model</code>, <code>FALLBACK_GEMINI_MODELS</code>, <code>MAX_TEXT_LENGTH</code>), <code>load_env()</code>, <code>resolve_embedding_model_path()</code>, <code>repair_thai_pdf_text()</code> (Thai PUA, สระอำ, <code>\ufffd</code>), <code>is_readable_text()</code>, OCR model fallback และ <code>allow_partial=False</code> OCR-failure guard</td>
               </tr>
               <tr>
                 <td><code>tests/test_emergency_contacts.py</code></td>
+                <td class="num">3</td>
                 <td>ทดสอบ <code>get_emergency_contacts()</code> และ <code>get_emergency_contacts_list()</code> ว่าคืนเบอร์ฉุกเฉิน 4 หมายเลขสำหรับ <code>Critical</code>/<code>High</code> และคืนค่าว่างสำหรับ <code>Medium</code>/<code>Low</code></td>
               </tr>
               <tr>
                 <td><code>tests/test_api.py</code></td>
+                <td class="num">12</td>
                 <td>ทดสอบ FastAPI <code>TestClient</code> ทุก Endpoint (<code>/</code>, <code>/api/health</code>, <code>/api/examples</code>, <code>/api/classify</code>, <code>/api/analyze</code>, <code>/api/analyze/stream</code>) รวมถึง Semantic Override, Degraded SSE Stream, Plain-text Fallback และ Validation (<code>&gt;5000</code> chars, <code>k</code> นอกช่วง <code>1..10</code>)</td>
               </tr>
               <tr>
                 <td><code>tests/test_sit.py</code></td>
+                <td class="num">8</td>
                 <td><strong>System Integration Tests (<code>SIT-01</code> ถึง <code>SIT-08</code>):</strong> เปิด Live Server จริงด้วย <code>app.py</code> ผ่าน Subprocess เพื่อทดสอบ Readiness, Static Assets, Bilingual HTTP Classification, Validation, Examples Sweep, Graceful Degradation, SSE Streaming Events (<code>svm</code> → <code>faiss</code> → <code>done</code>) และ Concurrent Requests (8 Threads พร้อมกัน)</td>
               </tr>
             </tbody>

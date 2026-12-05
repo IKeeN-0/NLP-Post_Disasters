@@ -79,7 +79,7 @@ flowchart TB
 | `src/features.py` | `DisasterFeatureExtractor` (18 bilingual engineered features + `MaxAbsScaler`) และ `build_feature_union()` (`55,018` มิติ) |
 | `src/train.py` | CLI สำหรับฝึกสอน `FeatureUnion` + `LinearSVC` (`python -m src.train --train`), ประเมิน Dev/Test และบันทึก `.joblib` |
 | `src/classifier.py` | `DisasterSeverityClassifier` โหลด `.joblib`, คำนวณ `_softmax()`, และตรวจจับ OOV (`matched_features`, `low_confidence`) |
-| `src/index_builder.py` | CLI สร้างฐานข้อมูล FAISS (`python -m src.index_builder`), `repair_thai_pdf_text()`, `is_readable_text()`, `extract_pdf_with_gemini_ocr()` |
+| `src/index_builder.py` | CLI สร้างฐานข้อมูล FAISS (`python -m src.index_builder [--allow-partial]`), `repair_thai_pdf_text()`, `is_readable_text()`, `extract_pdf_with_gemini_ocr()` (ใช้ `get_default_gemini_model()` + `FALLBACK_GEMINI_MODELS` และป้องกันไม่ให้เขียนทับดัชนีเดิมเมื่อ OCR ล้มเหลว) |
 | `src/rag.py` | `DisasterAdvisor` รวม SVM + Lazy Background FAISS Warmup + Hybrid Gemini Semantic Verifier + `analyze_stream()` (SSE) |
 | `src/benchmark_gpu.py` | CLI สำหรับรัน Colab/GPU Benchmark (`MiniLM + 18 FE + XGBoost GPU` และ `Fine-tuned xlm-roberta-base GPU BF16`) |
 | `src/eval_edge_cases.py` | CLI ประเมินชุดทดสอบ 20 Weird Thai Edge Cases (`python -m src.eval_edge_cases [--hybrid]`) -> `experiments/edge_case_results.json` |
@@ -90,7 +90,7 @@ flowchart TB
 | `src/server.py` | FastAPI app ให้บริการ `web/` และ Endpoints (`/api/health`, `/api/examples`, `/api/classify`, `/api/analyze`, `/api/analyze/stream`) พร้อม Pydantic Validation |
 | `app.py` | CLI Launcher (`uvicorn`) รองรับ `--host`, `--port`, `--no-browser`, `--reload` และเปิดเบราว์เซอร์อัตโนมัติ |
 | `web/index.html`, `styles.css`, `app.js` | Custom Web UI (Light/Dark mode, 3-stage SSE Stepper, `AbortController`, XSS-escaped Markdown, LocalStorage History) |
-| `tests/*.py` | ชุดทดสอบ Unit Tests (`test_preprocessing`, `test_features`, `test_classifier`, `test_config_and_index`, `test_emergency_contacts`, `test_rag`), API Tests (`test_api`) และ Live Server SIT (`test_sit`) |
+| `tests/*.py` | ชุดทดสอบ Unit Tests (`test_preprocessing`: 5, `test_features`: 3, `test_classifier`: 6, `test_config_and_index`: 8, `test_emergency_contacts`: 3, `test_rag`: 4), API Tests (`test_api`: 12) และ Live Server SIT (`test_sit`: 8) — **รวม 49 tests จาก 8 ไฟล์** |
 
 ---
 
@@ -133,7 +133,7 @@ sequenceDiagram
 
 ### อธิบายการทำงานทีละขั้น ("ระบบคิดยังไง")
 1. **ตรวจสอบความถูกต้องของ Input:** `AnalyzeRequest` ใน `src/server.py` ตรวจว่า `text` ต้องไม่ว่างเปล่าและยาวไม่เกิน `MAX_TEXT_LENGTH = 5000` ตัวอักษร และ `k` ต้องอยู่ระหว่าง `1` ถึง `10`
-2. **Stage 1 — ประเมินความรุนแรงทันที + ตรวจจับ OOV (SVM):** ข้อความผ่าน `clean_text()` -> แปลงเป็นเวกเตอร์ `55,018` มิติด้วย `best_vectorizer.joblib` -> ทำนายด้วย `best_svm_model.joblib` -> คำนวณ `probabilities` ด้วย Softmax พร้อมนับ `matched_features` (`word` + `subword`) และประเมิน `low_confidence` (`matched_total < 15` หรือ `matched_word == 0` หรือ `top_prob < 0.55`) -> หากผลเป็น `Critical` หรือ `High` จะดึงเบอร์ฉุกเฉินส่งกลับให้ UI ทันทีผ่าน SSE `stage: "svm"`
+2. **Stage 1 — ประเมินความรุนแรงทันที + ตรวจจับ OOV (SVM):** ส่ง **raw post text** เข้าสู่ `best_vectorizer.joblib` (`FeatureUnion` `55,018` มิติ) โดยตรง — สาขา `word` (`20,000` มิติ) และ `subword` (`35,000` มิติ) จะเรียก `preprocessor=clean_text` ภายในโดยอัตโนมัติ ขณะที่สาขา `engineered` (`DisasterFeatureExtractor` + `MaxAbsScaler`, `18` ฟีเจอร์) ประมวลผลบนข้อความดิบ (raw text) เพื่อรักษาเครื่องหมาย `!`, `?`, ตัวพิมพ์ใหญ่ และ `#hashtag` -> ทำนายด้วย `best_svm_model.joblib` -> คำนวณ `probabilities` ด้วย Softmax พร้อมนับ `matched_features` (`word` + `subword`) และประเมิน `low_confidence` (`matched_total < 15` หรือ `matched_word == 0` หรือ `top_prob < 0.55`) -> หากผลเป็น `Critical` หรือ `High` จะดึงเบอร์ฉุกเฉินส่งกลับให้ UI ทันทีผ่าน SSE `stage: "svm"`
 3. **Stage 2 — ค้นหาคู่มือที่เกี่ยวข้อง (FAISS):** เรียก `ensure_index_loaded()` (รอหาก Background Warmup กำลังทำงานอยู่) แล้วทำ Similarity Search หา `k` ย่อหน้าที่ใกล้เคียงที่สุดจาก `faiss_disaster_index/` ส่งกลับผ่าน SSE `stage: "faiss"` (หากโหลดไม่สำเร็จ ระบบจะไม่ล่ม แต่จะแนบ `faiss_error` และดำเนินการต่อ)
 4. **Stage 3 — ตรวจสอบความหมายเชิงลึกและสรุปคำแนะนำภาษาไทย (Hybrid Gemini Semantic Verifier):** นำ `severity` เบื้องต้น, `news_text` และ `manual_context` ใส่ลงใน `PROMPT_TEMPLATE` เพื่อสั่งให้ Gemini คืนค่า JSON (`verified_severity`, `override_reason`, `advice`) ช่วยจับประโยคปฏิเสธ คำเปรียบเปรย ภัยพิบัติหายาก (OOV) และเกณฑ์ `Medium` พร้อมอัปเดต `emergency_contacts` ตาม `verified_severity` (หาก JSON parse ไม่ผ่านจะ Fallback เป็น Plain-text โดยไม่ Error) แล้วส่งผลลัพธ์สุดท้ายผ่าน SSE `stage: "done"`
 
@@ -193,27 +193,27 @@ sequenceDiagram
 
 **เปรียบเทียบ Baseline SVM vs. Feature-Engineered `LinearSVC` (`55,018` มิติ):**
 - **Baseline SVM (TF-IDF Word 15k + Subword 30k):** Test Set Accuracy **`0.8440`**, Macro-F1 **`0.7479`**
-- **FE + `LinearSVC` (`src/features.py` 55,018 มิติ — Production):**
-  - **Dev Set (`17,912` ข้อความ):** Accuracy **`0.8486`**, Macro-F1 **`0.7544`**
-  - **Test Set (`34,730` ข้อความ):** Accuracy **`0.8471`**, Macro-F1 **`0.7523`**
+- **FE + `LinearSVC` (`src/features.py` 55,018 มิติ, 18/18 raw-text features — Production, `experiments/svm_evaluation.json`):**
+  - **Dev Set (`17,912` ข้อความ):** Accuracy **`84.99%` (`0.8499`)**, Macro-F1 **`0.7557`**
+  - **Test Set (`34,730` ข้อความ):** Accuracy **`84.75%` (`0.8475`)**, Macro-F1 **`0.7527`**
 
 #### 1.4 เวิร์กโฟลว์การทดสอบบน GPU (`src/benchmark_gpu.py` & `GPU_Model_Benchmark_Colab.ipynb`)
 เพื่อเปรียบเทียบโมเดล Classical ML + Feature Engineering กับโมเดล Deep Learning / Gradient Boosting ขนาดใหญ่ ทีมได้สร้างสคริปต์ `src/benchmark_gpu.py` และ Notebook `GPU_Model_Benchmark_Colab.ipynb` สำหรับรันบน **Google Colab GPU (T4 / L4 / A100)** โดยแบ่งเป็น 2 การทดลอง:
-- **Experiment A (`MiniLM-L12-v2 + 18 FE + XGBoost GPU`):** ใช้ Dense Embedding 384 มิติจาก `paraphrase-multilingual-MiniLM-L12-v2` รวมกับ 18 Engineered Features (`402` มิติ) แล้วฝึก `XGBClassifier(tree_method="hist", device="cuda", n_estimators=400, max_depth=8, learning_rate=0.08)`
-- **Experiment B (`Fine-tuned xlm-roberta-base GPU BF16`):** Fine-tune โมเดล Transformer 2 ภาษาด้วย `torch.amp.autocast("cuda", dtype=torch.bfloat16)` (`max_length=128`, `batch_size=32`, `lr=2e-5`, `epochs=2`, Class-weighted `CrossEntropyLoss`) และบันทึกผลลัพธ์ลง `experiments/gpu_benchmark_results.json` (while Production ยังคงใช้โมเดล Hybrid ขนาด ~3 MB เพื่อความเร็วและไม่ต้องพึ่ง GPU)
+- **Experiment A (`MiniLM-L12-v2 + 18 FE + XGBoost GPU`):** ใช้ Dense Embedding 384 มิติจาก `paraphrase-multilingual-MiniLM-L12-v2` รวมกับ 18 Engineered Features (`402` มิติ) แล้วฝึก `XGBClassifier(tree_method="hist", device="cuda", n_estimators=400, max_depth=8, learning_rate=0.08)` — ผลบน **Tesla T4** (`experiments/gpu_benchmark_results.json`): Dev Acc **`0.8654`** / Macro-F1 **`0.7844`**, Test Acc **`0.8627`** / Macro-F1 **`0.7801`**, Edge Cases **`7/20 (35.0%)`** (`129.33s` train, `24.81 ms` latency)
+- **Experiment B (`Fine-tuned xlm-roberta-base GPU BF16`):** Fine-tune โมเดล Transformer 2 ภาษาด้วย `torch.amp.autocast("cuda", dtype=torch.bfloat16)` (`batch_size=64`, `max_length=96`, `lr=2e-5`, `epochs=2`, Class-weighted `CrossEntropyLoss`) — ผลบน **Tesla T4** (`experiments/gpu_benchmark_results.json`): Dev Acc **`0.8456`** / Macro-F1 **`0.7866`**, Test Acc **`0.8447`** / Macro-F1 **`0.7865`**, Edge Cases **`7/20 (35.0%)`** (`4,658.7s` train, `17.88 ms` latency; ขณะที่ Production ยังคงใช้โมเดล Hybrid ขนาด ~3 MB เพื่อความเร็ว, Edge Cases สูงกว่า และไม่ต้องพึ่ง GPU)
 
 ---
 
 ### Stage 2: การสร้างดัชนีและการค้นคืนคู่มือ (`src/index_builder.py` & `src/rag.py`)
 1. **การอ่าน PDF และระบบซ่อมภาษาไทย:**
    - อ่านไฟล์ PDF จาก `manuals/` ด้วย `PyPDFLoader` และตรวจสอบความสมบูรณ์ด้วย `is_readable_text()` (ต้องมีอักขระไทย ≥ 25 ตัว หรือคำอังกฤษ ≥ 15 คำ และมีหน้าที่อ่านได้ ≥ 30% ของเอกสาร)
-   - หากเป็นไฟล์ภาพสแกน จะสลับไปใช้ **Gemini Multimodal OCR (`extract_pdf_with_gemini_ocr`)** โดยลองตามลำดับ `["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash"]`
+   - หากเป็นไฟล์ภาพสแกน (เช่น `manuals/คู่มือเอาตัวรอดแผ่นดินไหว.pdf`) จะสลับไปใช้ **Gemini Multimodal OCR (`extract_pdf_with_gemini_ocr`)** โดยลอง `get_default_gemini_model()` ตามด้วย `FALLBACK_GEMINI_MODELS` (`("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash")`, แบบไม่ซ้ำ) และมีตัวป้องกันไม่ให้เขียนทับดัชนีเดิม: หากมี PDF ที่อ่าน/OCR ไม่สำเร็จ (`failed_pdfs`), `build_faiss_index()` จะยก `RuntimeError` ก่อน `save_local()` เว้นแต่จะส่ง `--allow-partial` (`allow_partial=True`)
    - ข้อความทั้งหมดผ่าน `repair_thai_pdf_text()` เพื่อแปลงรหัส **Thai PUA (`\uf700`–`\uf71a`)** จากฟอนต์ไทยรุ่นเก่า, ทำ `unicodedata.normalize("NFKC", ...)`, และซ่อมสระอำ (`\ufffdา`, `\u0e4dา`) ให้เป็นข้อความภาษาไทยมาตรฐาน
 2. **การตัดแบ่งเนื้อหา (Chunking):**
    - ใช้ `RecursiveCharacterTextSplitter(chunk_size=600, chunk_overlap=80, separators=["\n\n", "\n", " ", ""])`
 3. **Embedding & Vector Search:**
    - โมเดลแปลงเวกเตอร์: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (รองรับการจับคู่ความหมายข้ามภาษาทั้งไทยและอังกฤษ)
-   - จัดเก็บใน `FAISS` (`faiss_disaster_index/`) และค้นคืน Top-`k` (`DEFAULT_TOP_K = 3`, ปรับได้ `1..10`)
+   - จัดเก็บใน `FAISS` (`faiss_disaster_index/`) และค้นคืน Top-`k` (`DEFAULT_TOP_K = 3`, ปรับได้ `1..10`) — ผลการประเมินเชิงปริมาณด้วย `src/eval_rag.py` (12 คำถาม 2 ภาษา, `k=3`, `experiments/rag_eval_results.json`) ได้ **`Hit@3 = 66.67%` (`0.6667`)** และ **`MRR = 0.5000`**
    - **Lazy Background Warmup:** ใน `src/server.py` (lifespan) เรียก `advisor.warmup_async()` เพื่อโหลดโมเดล Embedding และ FAISS ใน Background Thread ทำให้เซิร์ฟเวอร์เปิดพร้อมรับ Request ได้ทันทีภายใน < 1 วินาที (สามารถข้ามได้ด้วย `DISABLE_FAISS_WARMUP=1` สำหรับการทดสอบ)
 
 ---
@@ -226,7 +226,7 @@ sequenceDiagram
      - คำเปรียบเปรย / สแลงที่ไม่ใช่ภัยพิบัติจริง → `Low`
      - ภัยพิบัติหายาก / OOV ที่คุกคามชีวิตโดยนัย → `Critical` หรือ `High`
      - การเปิดรับบริจาค อาสาสมัคร ถุงยังชีพ ศูนย์พักพิง (ไม่มีผู้ติดค้าง) → `Medium` (Explicit `Medium` Rubric)
-   - **ผลทดสอบ 20 Weird Thai Edge Cases:** ความแม่นยำเพิ่มขึ้นจาก **SVM-only `8/20 (40%)`** เป็น **Hybrid Semantic Verifier `18/20 (90%)`** (และมี Plain-text Fallback หาก JSON parse ไม่สำเร็จ รวมถึงอัปเดตเบอร์ฉุกเฉินตาม `verified_severity` อัตโนมัติ)
+   - **ผลทดสอบ 20 Weird Thai Edge Cases (`src/eval_edge_cases.py`):** โมเดล Production **FE + SVM (18/18 raw-text features)** ทำความแม่นยำได้ **`10/20 (50.0%)`** (`experiments/edge_case_results.json`, เพิ่มขึ้นจาก Baseline SVM `8/20 (40%)`) และเมื่อเปิดใช้งาน **Hybrid Semantic Verifier (`--hybrid`)** ร่วมกับ `GEMINI_API_KEY` ที่พร้อมใช้งาน ความแม่นยำใน benchmark เพิ่มขึ้นเป็น **`18/20 (90%)`** (หมายเหตุ: ไฟล์ `experiments/edge_case_results.json` ปัจจุบันบันทึกผล `SVM-only = 10/20 (50.0%)` โดยมี `hybrid_enabled: false`) พร้อม Plain-text Fallback หาก JSON parse ไม่สำเร็จ รวมถึงอัปเดตเบอร์ฉุกเฉินตาม `verified_severity` อัตโนมัติ
 2. **Deterministic Emergency Hotlines (`src/emergency_contacts.py`):**
    - แทนที่จะให้ LLM ท่องจำเบอร์โทรฉุกเฉิน (ซึ่งเสี่ยงต่อการ Hallucinate เบอร์ผิด) ระบบใช้วิธี Inject เบอร์โทรฉุกเฉินที่ตรวจสอบแล้วแบบตายตัวเมื่อระดับความรุนแรงเป็น `Critical` หรือ `High` ได้แก่:
      - **`1784`** — ปภ. สายด่วนนิรภัย (กรมป้องกันและบรรเทาสาธารณภัย)
@@ -238,15 +238,15 @@ sequenceDiagram
 
 ## 5. การทดสอบและประกันคุณภาพ (Testing Strategy — Unit, API, SIT & Eval)
 
-ระบบมีชุดทดสอบอัตโนมัติใน `tests/` (`python -W error -m unittest discover -s tests -v`) รวมถึงสคริปต์ประเมินผลเชิงวิชาการใน `src/`:
+ระบบมีชุดทดสอบอัตโนมัติใน `tests/` **รวมทั้งหมด 49 tests จาก 8 ไฟล์ทดสอบ** (รันได้ทั้ง `python -m pytest -v tests` และ `python -W error -m unittest discover -s tests -v` หรือผ่าน `run.bat --test` / `.\run.ps1 -Test` ซึ่งรองรับการตรวจหา `.venv` -> `venv` fallback) รวมถึงสคริปต์ประเมินผลเชิงวิชาการใน `src/`:
 
-| ไฟล์ทดสอบ | ขอบเขตการทดสอบ |
-| :--- | :--- |
-| `tests/test_preprocessing.py` | ทดสอบ `clean_text` (URL, `@mentions`, คงคำ `#hashtag` ทั้ง EN/TH เช่น `#น้ำท่วม`, ช่องว่าง, `None`/`NaN`) และ `map_severity` (11 คลาส -> 4 ระดับ, ยก `ValueError` เมื่อเจอค่าว่าง/ไม่รู้จัก) |
-| `tests/test_features.py` | ทดสอบ `DisasterFeatureExtractor` บน raw text (ยืนยัน `excl_count > 0`, `quest_count > 0`, `upper_ratio > 0`, `hashtag_count > 0`, `net_critical` ลดลงเมื่อเจอ negation/metaphor) และ `build_feature_union()` (`preprocessor=clean_text` ใน TF-IDF) |
-| `tests/test_classifier.py` | ทดสอบการโหลด `.joblib` โดย **ต้องไม่มี Warning** (`scikit-learn==1.7.2`), ความถูกต้องของการทำนาย EN/TH, `probabilities`, การตรวจจับ OOV (`matched_features`, `low_confidence`), `FileNotFoundError` และ `ValueError` |
-| `tests/test_config_and_index.py` | ทดสอบค่าคงที่ใน `src/config.py` (`DEFAULT_GEMINI_MODEL`, `get_default_gemini_model`, `FALLBACK_GEMINI_MODELS`, `MAX_TEXT_LENGTH`), `load_env()` และ `repair_thai_pdf_text()` (ซ่อม Thai PUA, สระอำ, `\ufffd`) |
-| `tests/test_emergency_contacts.py` | ทดสอบ `get_emergency_contacts()` และ `get_emergency_contacts_list()` ว่าคืนเบอร์ฉุกเฉิน 4 หมายเลขสำหรับ `Critical`/`High` และคืนค่าว่างสำหรับ `Medium`/`Low` |
-| `tests/test_rag.py` | ทดสอบ `_parse_gemini_json()`, `<user_post>` prompt isolation, thread-safe `404` fallback ผ่าน `self._llms` และ `429` fast-fail ด้วย `unittest.mock` |
-| `tests/test_api.py` | ทดสอบ FastAPI `TestClient` ทุก Endpoint (`/`, `/api/health`, `/api/examples`, `/api/classify`, `/api/analyze`, `/api/analyze/stream`) รวมถึง SSE degraded stream, Semantic Override, Plain-text Fallback และ Validation (`>5000` chars, `k` นอกช่วง `1..10`) |
-| `tests/test_sit.py` | **System Integration Tests (SIT-01 ถึง SIT-08):** เปิด Live Server จริงด้วย `app.py` ผ่าน Subprocess เพื่อทดสอบ Readiness, Static Assets, Bilingual HTTP Classification, Validation, Examples Sweep, Graceful Degradation, SSE Streaming Events (`svm` -> `faiss` -> `done`) และ Concurrent Requests (8 Threads พร้อมกัน) |
+| ไฟล์ทดสอบ | จำนวน | ขอบเขตการทดสอบ |
+| :--- | :---: | :--- |
+| `tests/test_preprocessing.py` | 5 | ทดสอบ `clean_text` (URL, `@mentions`, คงคำ `#hashtag` ทั้ง EN/TH เช่น `#น้ำท่วม`, ช่องว่าง, `None`/`NaN`) และ `map_severity` (11 คลาส -> 4 ระดับ, ยก `ValueError` เมื่อเจอค่าว่าง/ไม่รู้จัก) |
+| `tests/test_features.py` | 3 | ทดสอบ `DisasterFeatureExtractor` บน raw text (ยืนยัน `excl_count > 0`, `quest_count > 0`, `upper_ratio > 0`, `hashtag_count > 0`, `net_critical` ลดลงเมื่อเจอ negation/metaphor) และ `build_feature_union()` (`preprocessor=clean_text` ใน TF-IDF) |
+| `tests/test_classifier.py` | 6 | ทดสอบการโหลด `.joblib` โดย **ต้องไม่มี Warning** (`scikit-learn==1.7.2`), ความถูกต้องของการทำนาย EN/TH, `probabilities`, การตรวจจับ OOV (`matched_features`, `low_confidence`), `FileNotFoundError`, `ValueError` และตรวจสอบ regression บน production `.joblib` (`_uses_raw_text_preprocessor() == True` + raw-text features `> 0`) |
+| `tests/test_config_and_index.py` | 8 | ทดสอบค่าคงที่ใน `src/config.py` (`DEFAULT_GEMINI_MODEL`, `get_default_gemini_model`, `FALLBACK_GEMINI_MODELS`, `MAX_TEXT_LENGTH`), `load_env()`, `resolve_embedding_model_path()`, `repair_thai_pdf_text()`, `is_readable_text()`, OCR model fallback และ `allow_partial=False` OCR-failure guard (ไม่เขียนทับ `output_dir`) |
+| `tests/test_emergency_contacts.py` | 3 | ทดสอบ `get_emergency_contacts()` และ `get_emergency_contacts_list()` ว่าคืนเบอร์ฉุกเฉิน 4 หมายเลขสำหรับ `Critical`/`High` และคืนค่าว่างสำหรับ `Medium`/`Low` |
+| `tests/test_rag.py` | 4 | ทดสอบ `_parse_gemini_json()`, `<user_post>` prompt isolation, thread-safe `404` fallback ผ่าน `self._llms` และ `429` fast-fail ด้วย `unittest.mock` |
+| `tests/test_api.py` | 12 | ทดสอบ FastAPI `TestClient` ทุก Endpoint (`/`, `/api/health`, `/api/examples`, `/api/classify`, `/api/analyze`, `/api/analyze/stream`) รวมถึง SSE degraded stream, Semantic Override, Plain-text Fallback และ Validation (`>5000` chars, `k` นอกช่วง `1..10`) |
+| `tests/test_sit.py` | 8 | **System Integration Tests (SIT-01 ถึง SIT-08):** เปิด Live Server จริงด้วย `app.py` ผ่าน Subprocess เพื่อทดสอบ Readiness, Static Assets, Bilingual HTTP Classification, Validation, Examples Sweep, Graceful Degradation, SSE Streaming Events (`svm` -> `faiss` -> `done`) และ Concurrent Requests (8 Threads พร้อมกัน) |

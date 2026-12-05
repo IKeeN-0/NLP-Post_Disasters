@@ -2,6 +2,8 @@ import unittest
 import warnings
 
 from src.classifier import DisasterSeverityClassifier
+from src.features import DisasterFeatureExtractor
+from src.preprocessing import clean_text
 
 VALID_TIERS = {"Critical", "High", "Medium", "Low"}
 
@@ -58,6 +60,22 @@ class TestDisasterSeverityClassifier(unittest.TestCase):
         for bad in ["", "   "]:
             with self.assertRaises(ValueError):
                 self.classifier.predict(bad)
+
+    def test_production_vectorizer_activates_raw_text_features(self):
+        self.assertTrue(self.classifier._uses_raw_text_preprocessor())
+        transformers = dict(self.classifier.vectorizer.transformer_list)
+        self.assertIs(transformers["word"].preprocessor, clean_text)
+        self.assertIs(transformers["subword"].preprocessor, clean_text)
+
+        raw = "URGENT!! Building collapsed?! #FloodRelief #น้ำท่วม 123"
+        eng_vec = transformers["engineered"].transform([raw]).toarray()[0]
+        idx = {name: i for i, name in enumerate(DisasterFeatureExtractor.FEATURE_NAMES)}
+        for feat in ("excl_count", "quest_count", "upper_ratio", "hashtag_count"):
+            self.assertGreater(
+                eng_vec[idx[feat]],
+                0.0,
+                f"Expected raw-text feature {feat} > 0 in production engineered pipeline",
+            )
 
 
 if __name__ == "__main__":

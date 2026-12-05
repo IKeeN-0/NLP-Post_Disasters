@@ -7,13 +7,28 @@ from pathlib import Path
 import re
 import unicodedata
 
-from src.config import (
-    DEFAULT_EMBEDDING_MODEL,
-    FAISS_INDEX_DIR,
-    MANUALS_DIR,
-    configure_logging,
-    load_env,
-)
+try:
+    from src.config import (
+        DEFAULT_EMBEDDING_MODEL,
+        FAISS_INDEX_DIR,
+        FALLBACK_GEMINI_MODELS,
+        MANUALS_DIR,
+        configure_logging,
+        get_default_gemini_model,
+        load_env,
+        load_huggingface_embeddings,
+    )
+except ImportError:  # pragma: no cover - direct script execution fallback
+    from config import (
+        DEFAULT_EMBEDDING_MODEL,
+        FAISS_INDEX_DIR,
+        FALLBACK_GEMINI_MODELS,
+        MANUALS_DIR,
+        configure_logging,
+        get_default_gemini_model,
+        load_env,
+        load_huggingface_embeddings,
+    )
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +90,10 @@ def extract_pdf_with_gemini_ocr(pdf_path: Path) -> list:
             "คุณคือระบบ OCR อัจฉริยะ กรุณาถอดข้อความภาษาไทยและเนื้อหาความรู้เรื่องการเตรียมตัว/การเอาตัวรอดจากภัยพิบัติทั้งหมด "
             "ที่ปรากฏในเอกสาร PDF นี้ ออกมาให้ครบถ้วน ชัดเจน และเรียงตามหัวข้อ"
         )
-        for model_name in ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash"]:
+        candidate_models = list(
+            dict.fromkeys([get_default_gemini_model(), *FALLBACK_GEMINI_MODELS])
+        )
+        for model_name in candidate_models:
             try:
                 response = client.models.generate_content(
                     model=model_name,
@@ -103,10 +121,10 @@ def build_faiss_index(
     manuals_dir: Path = MANUALS_DIR,
     output_dir: Path = FAISS_INDEX_DIR,
     embedding_model: str = DEFAULT_EMBEDDING_MODEL,
+    allow_partial: bool = False,
 ) -> int:
     """Load PDFs from manuals_dir, repair Thai text, split into chunks, and save FAISS index."""
     from langchain_community.document_loaders import PyPDFLoader
-    from langchain_community.embeddings import HuggingFaceEmbeddings
     from langchain_community.vectorstores import FAISS
     from langchain_text_splitters import RecursiveCharacterTextSplitter
 
@@ -118,6 +136,7 @@ def build_faiss_index(
         raise FileNotFoundError(f"No PDF files found in {manuals_dir}")
 
     documents = []
+    failed_pdfs: list[str] = []
     for pdf_file in pdf_files:
         try:
             raw_docs = PyPDFLoader(str(pdf_file)).load()
@@ -133,12 +152,35 @@ def build_faiss_index(
                 logger.info("Loaded %s (%d/%d pages)", pdf_file.name, len(valid_docs), len(raw_docs))
             else:
                 logger.info("Running Gemini OCR fallback for scanned PDF: %s", pdf_file.name)
-                documents.extend(extract_pdf_with_gemini_ocr(pdf_file))
+                ocr_docs = extract_pdf_with_gemini_ocr(pdf_file)
+                if ocr_docs:
+                    documents.extend(ocr_docs)
+                    logger.info("Loaded %s via Gemini OCR (%d document(s))", pdf_file.name, len(ocr_docs))
+                else:
+                    failed_pdfs.append(pdf_file.name)
+                    logger.error(
+                        "No readable documents extracted from %s (PyPDF and Gemini OCR failed).",
+                        pdf_file.name,
+                    )
         except Exception as exc:
+            failed_pdfs.append(pdf_file.name)
             logger.error("Failed processing %s: %s", pdf_file.name, exc)
 
     if not documents:
         raise RuntimeError("No readable manual documents extracted; FAISS index was not built.")
+
+    if failed_pdfs and not allow_partial:
+        raise RuntimeError(
+            "Failed to extract readable content from PDF(s): "
+            f"{', '.join(failed_pdfs)}. "
+            "Existing FAISS index was not overwritten; pass --allow-partial (allow_partial=True) to build anyway."
+        )
+
+    if failed_pdfs:
+        logger.warning(
+            "Building partial FAISS index (--allow-partial); skipped PDF(s): %s",
+            ", ".join(failed_pdfs),
+        )
 
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=600,
@@ -148,7 +190,7 @@ def build_faiss_index(
     chunks = splitter.split_documents(documents)
     logger.info("Split %d documents into %d chunks.", len(documents), len(chunks))
 
-    embeddings = HuggingFaceEmbeddings(model_name=embedding_model)
+    embeddings = load_huggingface_embeddings(embedding_model)
     vector_db = FAISS.from_documents(chunks, embeddings)
     vector_db.save_local(str(output_dir))
     logger.info("Saved FAISS index (%d chunks) to %s", len(chunks), output_dir)
@@ -161,8 +203,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Rebuild FAISS index from disaster manuals.")
     parser.add_argument("--manuals-dir", type=Path, default=MANUALS_DIR)
     parser.add_argument("--output-dir", type=Path, default=FAISS_INDEX_DIR)
+    parser.add_argument(
+        "--allow-partial",
+        action="store_true",
+        help="Allow saving a partial FAISS index even if some PDFs fail extraction/OCR.",
+    )
     args = parser.parse_args()
-    build_faiss_index(manuals_dir=args.manuals_dir, output_dir=args.output_dir)
+    build_faiss_index(
+        manuals_dir=args.manuals_dir,
+        output_dir=args.output_dir,
+        allow_partial=args.allow_partial,
+    )
 
 
 if __name__ == "__main__":

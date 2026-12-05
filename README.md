@@ -34,7 +34,7 @@
 ```text
 ข้อความแจ้งเหตุภัยพิบัติ (ไทย / อังกฤษ)
         │
-        ├──▶ [1] Clean Text & TF-IDF (Word + Subword) ──▶ [2] SVM (LinearSVC) ──▶ ระดับความรุนแรง (Critical / High / Medium / Low)
+        ├──▶ [1] FeatureUnion (Raw 18 Engineered + Word/Subword TF-IDF w/ clean_text) ──▶ [2] SVM (LinearSVC) ──▶ ระดับความรุนแรง (Critical / High / Medium / Low)
         │
         └──▶ [3] Multilingual Embeddings ──▶ [4] FAISS Vector Search (Top-3 จากคู่มือ PDF)
                                                         │
@@ -60,7 +60,7 @@ NLP-Post_Disasters/
 │   ├── emergency_contacts.py                   # เบอร์โทรฉุกเฉินสำหรับระดับ Critical / High
 │   ├── rag.py                                  # DisasterAdvisor (FAISS + Hybrid Gemini Semantic Verifier)
 │   ├── train.py                                # CLI สำหรับฝึกสอนและบันทึกโมเดล SVM + Engineered Features
-│   ├── index_builder.py                        # CLI สำหรับซ่อมข้อความไทยและสร้างฐานข้อมูล FAISS
+│   ├── index_builder.py                        # CLI สำหรับซ่อมข้อความไทยและสร้างฐานข้อมูล FAISS (พร้อม OCR-failure guard & --allow-partial)
 │   ├── benchmark_gpu.py                        # CLI สำหรับรัน GPU Benchmark (MiniLM+XGBoost & XLM-RoBERTa)
 │   ├── eval_edge_cases.py                      # CLI ประเมิน 20 Weird Thai Edge Cases (SVM-only vs Hybrid)
 │   ├── eval_rag.py                             # CLI ประเมินคุณภาพการค้นคืน FAISS RAG (Hit@3 / MRR)
@@ -69,15 +69,20 @@ NLP-Post_Disasters/
 │   ├── index.html
 │   ├── styles.css
 │   └── app.js
-├── tests/                                      # ชุดทดสอบ Unit & System Integration Tests
-│   ├── test_preprocessing.py
-│   ├── test_features.py
-│   ├── test_classifier.py
-│   ├── test_config_and_index.py
-│   ├── test_emergency_contacts.py
-│   ├── test_rag.py
-│   ├── test_api.py
-│   └── test_sit.py                             # End-to-End System Integration Tests (SIT) บน Live Server
+├── tests/                                      # ชุดทดสอบ Unit & System Integration Tests (49 tests จาก 8 ไฟล์)
+│   ├── test_preprocessing.py                   # 5 tests
+│   ├── test_features.py                        # 3 tests
+│   ├── test_classifier.py                      # 6 tests
+│   ├── test_config_and_index.py                # 8 tests
+│   ├── test_emergency_contacts.py              # 3 tests
+│   ├── test_rag.py                             # 4 tests
+│   ├── test_api.py                             # 12 tests
+│   └── test_sit.py                             # 8 tests (End-to-End SIT-01..SIT-08 บน Live Server)
+├── experiments/                                # ผลลัพธ์การประเมินผลเชิงปริมาณ (Reproducible JSON Artifacts)
+│   ├── svm_evaluation.json                     # Dev/Test Accuracy, Macro-F1 และ Confusion Matrices ของ SVM
+│   ├── edge_case_results.json                  # ผลประเมิน 20 Weird Thai Edge Cases
+│   ├── rag_eval_results.json                   # ผลประเมิน RAG Retrieval (Hit@3 และ MRR บน 12 คำถาม)
+│   └── gpu_benchmark_results.json              # ผลรัน GPU Benchmark บน Colab (Tesla T4: MiniLM+XGBoost & XLM-RoBERTa)
 ├── Dataset/
 │   └── crisis_datasets_benchmarks_v1.0/        # ชุดข้อมูล CrisisBench (.tsv)
 │       └── data/
@@ -107,6 +112,8 @@ NLP-Post_Disasters/
 ├── .gitignore
 ├── requirements.txt                            # รายการไลบรารีและแพ็กเกจที่จำเป็น (pinned versions)
 ├── requirements-gpu.txt                        # แพ็กเกจเสริมสำหรับรัน GPU Benchmark (torch, transformers, xgboost, lightgbm)
+├── ARCHITECTURE.md                             # เอกสารเจาะลึกสถาปัตยกรรมและโมเดล (Markdown)
+├── ARCHITECTURE.html                           # เอกสารเจาะลึกสถาปัตยกรรมสำหรับนำเสนอ (Standalone HTML + SVG)
 └── README.md                                   # เอกสารอธิบายโปรเจกต์
 ```
 
@@ -159,8 +166,8 @@ NLP-Post_Disasters/
 - **เหตุผลที่ผสานทั้งคู่ด้วย `FeatureUnion` + 18 Engineered Features (`src/features.py`) ในโมเดล Production:**
   - **Word-level (`ngram=(1, 3)`, `max_features=20,000`, `sublinear_tf=True`):** เก็บบริบทระดับคำและวลีภาษาอังกฤษ (เช่น `flash flood`, `gas leak`, `trapped inside`) ได้ชัดเจน
   - **Subword-level (`char_wb`, `ngram=(3, 5)`, `max_features=35,000`, `sublinear_tf=True`):** เก็บโครงสร้างคำภาษาไทยที่ไม่เว้นวรรค รวมถึงคำสะกดผิดและคำศัพท์เฉพาะทางของทั้ง 2 ภาษา
-  - **18 Bilingual Engineered Features (`DisasterFeatureExtractor` + `MaxAbsScaler`):** รับ **raw text** โดยตรง (ขณะที่สาย `word` และ `subword` ใช้ `preprocessor=clean_text`) ทำให้ฟีเจอร์อย่าง `excl_count`, `quest_count`, `upper_ratio`, `hashtag_count` ทำงานครบ 18/18 ฟีเจอร์ รวมเป็น **`55,018` มิติ** ทำผลลัพธ์บน Dev Set ได้ **Accuracy `0.8486` / Macro-F1 `0.7544`** และ Test Set (`34,730` ข้อความ) ได้ **Accuracy `0.8471` / Macro-F1 `0.7523`** (เทียบกับ Baseline SVM `0.8440` / `0.7479`)
-  - **OOV / Low-Confidence Detection + Hybrid Gemini Semantic Verifier:** `DisasterSeverityClassifier` ตรวจจับคำศัพท์นอกชุดข้อมูลฝึก (`matched_features`, `low_confidence`) และส่งต่อให้ **Gemini 3.5 Flash Lite Semantic Verifier** (ป้องกัน Prompt Injection ด้วย `<user_post>` delimiters และใช้ `_llms` cache แบบ thread-safe) ตรวจสอบบริบทจริง ช่วยเพิ่มความแม่นยำบนชุดทดสอบ **20 Weird Thai Edge Cases** จาก **`8/20 (40%)` → `18/20 (90%)`**
+  - **18 Bilingual Engineered Features (`DisasterFeatureExtractor` + `MaxAbsScaler`):** Stage 1 ส่ง **raw post text** เข้าสู่ `best_vectorizer.joblib` (`FeatureUnion`) โดยตรง — โดยสาย `word` (20,000) และ `subword` (35,000) จะเรียก `preprocessor=clean_text` ภายในอัตโนมัติ ขณะที่สาย `engineered` ประมวลผลบน raw text เพื่อรักษาสัญญาณ `excl_count`, `quest_count`, `upper_ratio` และ `hashtag_count` ครบ 18/18 ฟีเจอร์ รวมเป็น **`55,018` มิติ** ทำผลลัพธ์บน Dev Set (`17,912` ข้อความ) ได้ **Accuracy `84.99%` (`0.8499`) / Macro-F1 `0.7557`** และ Test Set (`34,730` ข้อความ) ได้ **Accuracy `84.75%` (`0.8475`) / Macro-F1 `0.7527`** (`experiments/svm_evaluation.json`, เทียบกับ Baseline SVM `0.8440` / `0.7479`)
+  - **OOV / Low-Confidence Detection + Hybrid Gemini Semantic Verifier + RAG Retrieval Eval:** `DisasterSeverityClassifier` ตรวจจับคำศัพท์นอกชุดข้อมูลฝึก (`matched_features`, `low_confidence`) และส่งต่อให้ **Gemini 3.5 Flash Lite Semantic Verifier** (ป้องกัน Prompt Injection ด้วย `<user_post>` delimiters และใช้ `_llms` cache แบบ thread-safe) ตรวจสอบบริบทจริง — บนชุดทดสอบ **20 Weird Thai Edge Cases** (`src/eval_edge_cases.py`), โมเดล **FE + SVM (18/18 raw-text features)** ทำได้ **`10/20 (50.0%)`** (`experiments/edge_case_results.json`, เทียบกับ Baseline SVM `8/20 (40%)` และ Hybrid Benchmark `18/20 (90%)` เมื่อเปิดใช้งาน `--hybrid` ร่วมกับ `GEMINI_API_KEY` ที่พร้อมใช้งาน) ส่วนการประเมินการค้นคืนคู่มือ **FAISS RAG** (`src/eval_rag.py`, 12 คำถาม 2 ภาษา, `k=3`) ได้ **`Hit@3 = 66.67%` (`0.6667`)** และ **`MRR = 0.5000`** (`experiments/rag_eval_results.json`)
 
 ---
 
@@ -204,7 +211,7 @@ GEMINI_API_KEY=your_gemini_api_key_here
 *(หากรันบน Google Colab สามารถตั้งค่าผ่าน **Colab Secrets** โดยใช้ชื่อ `GEMINI_API_KEY`)*
 
 ### 3. เปิดใช้งานเว็บแอป (FastAPI + Custom Web UI)
-สามารถเปิดใช้งานแบบ 1-Click หรือผ่าน CLI (สคริปต์จะตรวจหา `.venv` ให้อัตโนมัติและเปิดเบราว์เซอร์ให้เมื่อพร้อม):
+สามารถเปิดใช้งานแบบ 1-Click หรือผ่าน CLI (สคริปต์จะตรวจหา `.venv` แล้ว Fallback ไปยัง `venv` หรือ system `python` ให้อัตโนมัติ และเปิดเบราว์เซอร์ให้เมื่อเซิร์ฟเวอร์พร้อม):
 - **Windows (Command Prompt / Double-click):**
   ```bat
   run.bat
@@ -228,31 +235,40 @@ GEMINI_API_KEY=your_gemini_api_key_here
 - `POST /api/analyze/stream` — สตรีมผลลัพธ์แบบ Real-time 3 ขั้นตอน (`svm` → `faiss` → `done`) ผ่าน Server-Sent Events (SSE)
 
 ### 4. รัน Unit Tests และ System Integration Tests (SIT)
-ตรวจสอบความถูกต้องของโมดูลทั้งหมด (ครอบคลุม `test_features.py`, `test_rag.py`, OOV, Semantic Override, Plain-text Fallback และ `SIT-01`–`SIT-08`):
+ตรวจสอบความถูกต้องของโมดูลทั้งหมด **49 tests จาก 8 ไฟล์ทดสอบ** (ครอบคลุม `test_preprocessing.py`, `test_features.py`, `test_classifier.py`, `test_config_and_index.py`, `test_emergency_contacts.py`, `test_rag.py`, `test_api.py` และ `test_sit.py` สำหรับ `SIT-01`–`SIT-08`):
 ```bash
-# รันชุดทดสอบทั้งหมด (Unit + API + SIT)
-python -m unittest discover -s tests -v
+# รันชุดทดสอบทั้งหมดด้วย unittest (strict warning mode)
+python -W error -m unittest discover -s tests -v
+
+# หรือรันด้วย pytest (หากติดตั้ง pytest)
+python -m pytest -v tests
 
 # หรือรันเฉพาะ System Integration Tests (SIT)
 python -m unittest tests/test_sit.py -v
 
-# หรือรันผ่านสคริปต์ 1-Click
+# หรือรันผ่านสคริปต์ 1-Click (ตรวจหา .venv -> venv -> python แล้วรัน unittest -W error)
 .\run.ps1 -Test
 run.bat --test
 ```
 
 ### 5. คำสั่ง CLI สำหรับฝึกสอนโมเดลและสร้างฐานข้อมูล FAISS ใหม่
-- **ฝึกสอนโมเดล SVM + TF-IDF ใหม่** (บันทึกไปยัง `best_svm_model.joblib` และ `best_vectorizer.joblib`):
+- **ฝึกสอนโมเดล SVM + TF-IDF ใหม่** (ต้องระบุ `--train` เพื่อบันทึกไปยัง `best_svm_model.joblib` และ `best_vectorizer.joblib`; หากไม่ระบุ `--train` จะทำงานแบบ dry-run ประเมินผลลง `experiments/svm_evaluation.json` โดยไม่เขียนทับไฟล์ `.joblib`):
   ```bash
-  python -m src.train
+  python -m src.train --train
   ```
-- **สร้างฐานข้อมูล FAISS ใหม่จากคู่มือ PDF** (พร้อมระบบซ่อมแซมรหัสฟอนต์ภาษาไทย PUA / สระอำ):
+- **สร้างฐานข้อมูล FAISS ใหม่จากคู่มือ PDF** (ซ่อมรหัสฟอนต์ภาษาไทย PUA / สระอำ, ใช้ `get_default_gemini_model()` + `FALLBACK_GEMINI_MODELS` สำหรับ Gemini Multimodal OCR และมีระบบป้องกันไม่ให้เขียนทับดัชนีเดิมเมื่อมี PDF ที่อ่าน/OCR ไม่สำเร็จ — ยกเว้นเมื่อระบุ `--allow-partial`):
   ```bash
   python -m src.index_builder
+  # หรืออนุญาตให้บันทึกดัชนีบางส่วนหากบางไฟล์ OCR ไม่สำเร็จ:
+  python -m src.index_builder --allow-partial
   ```
 - **ประเมินผลเชิงวิชาการ (20 Weird Thai Edge Cases และ RAG Retrieval `Hit@3` / `MRR`):**
   ```bash
+  # ประเมิน SVM-only บน 20 Weird Thai Edge Cases -> experiments/edge_case_results.json
+  python -m src.eval_edge_cases
+  # ประเมินแบบ Hybrid (SVM + Gemini, ต้องมี GEMINI_API_KEY ที่ใช้งานได้)
   python -m src.eval_edge_cases --hybrid
+  # ประเมิน FAISS RAG Retrieval (12 คำถาม, k=3) -> experiments/rag_eval_results.json
   python -m src.eval_rag
   ```
 
@@ -265,4 +281,4 @@ run.bat --test
 - **Step 5:** เปิดใช้งานหน้าเว็บ **Gradio UI** เพื่อทดลองวิเคราะห์ข้อความภัยพิบัติ
 
 - **รัน GPU Benchmark บน Google Colab (Optional สำหรับเปรียบเทียบโมเดล Deep Learning):**
-  ติดตั้งแพ็กเกจเสริมจาก `requirements-gpu.txt` แล้วเปิดไฟล์ `GPU_Model_Benchmark_Colab.ipynb` บน Colab GPU (T4 / L4 / A100) หรือรัน `python -m src.benchmark_gpu` เพื่อเปรียบเทียบ `MiniLM-L12-v2 + 18 FE + XGBoost (GPU)` และ `Fine-tuned xlm-roberta-base (GPU BF16)` กับโมเดล Hybrid Production (บันทึกผลที่ `experiments/gpu_benchmark_results.json`)
+  ติดตั้งแพ็กเกจเสริมจาก `requirements-gpu.txt` แล้วเปิดไฟล์ `GPU_Model_Benchmark_Colab.ipynb` บน Colab GPU (T4 / L4 / A100) หรือรัน `python -m src.benchmark_gpu` เพื่อเปรียบเทียบ `MiniLM-L12-v2 + 18 FE + XGBoost (GPU)` และ `Fine-tuned xlm-roberta-base (GPU BF16)` กับโมเดล Hybrid Production (บันทึกผลที่ `experiments/gpu_benchmark_results.json`; ผลรันล่าสุดบน **Tesla T4**: `MiniLM + 18 FE + XGBoost` ได้ Dev `0.8654` / Macro-F1 `0.7844`, Test `0.8627` / Macro-F1 `0.7801`, Edge `7/20`; `xlm-roberta-base` ได้ Dev `0.8456` / Macro-F1 `0.7866`, Test `0.8447` / Macro-F1 `0.7865`, Edge `7/20`)
