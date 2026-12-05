@@ -12,7 +12,7 @@ DATASET_DIR: Path = PROJECT_ROOT / "Dataset" / "crisis_datasets_benchmarks_v1.0"
 MANUALS_DIR: Path = PROJECT_ROOT / "manuals"
 WEB_DIR: Path = PROJECT_ROOT / "web"
 
-DEFAULT_GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+DEFAULT_GEMINI_MODEL: str = "gemini-3.5-flash-lite"
 FALLBACK_GEMINI_MODELS: tuple[str, ...] = (
     "gemini-3.5-flash-lite",
     "gemini-3.5-flash",
@@ -24,6 +24,11 @@ MAX_TEXT_LENGTH: int = 5000
 
 DEFAULT_HOST: str = "127.0.0.1"
 DEFAULT_PORT: int = 8000
+
+
+def get_default_gemini_model() -> str:
+    """Return GEMINI_MODEL from environment dynamically, falling back to DEFAULT_GEMINI_MODEL."""
+    return os.getenv("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL
 
 
 def load_env(env_path: str | Path | None = None) -> bool:

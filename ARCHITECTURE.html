@@ -886,11 +886,19 @@
       }
 
       .diagram-figure,
-      .table-wrap,
       .kpi-grid,
       .two-col,
       .hotline-grid,
       .callout {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      thead {
+        display: table-header-group;
+      }
+
+      tr {
         break-inside: avoid;
         page-break-inside: avoid;
       }
@@ -1232,15 +1240,15 @@
               </tr>
               <tr>
                 <td><code>src/features.py</code></td>
-                <td><code>DisasterFeatureExtractor</code> (18 bilingual engineered features + <code>MaxAbsScaler</code>) และ <code>build_feature_union()</code> (<code>55,018</code> มิติ)</td>
+                <td><code>DisasterFeatureExtractor</code> (18 bilingual engineered features บน Raw Text + <code>MaxAbsScaler</code>) และ <code>build_feature_union()</code> ที่ใช้ <code>preprocessor=clean_text</code> เฉพาะ TF-IDF (<code>55,018</code> มิติ)</td>
               </tr>
               <tr>
                 <td><code>src/train.py</code></td>
-                <td>CLI สำหรับฝึกสอน <code>FeatureUnion</code> + <code>LinearSVC</code> (<code>python -m src.train --train</code>), ประเมิน Dev/Test และบันทึก <code>.joblib</code></td>
+                <td>CLI สำหรับฝึกสอน <code>FeatureUnion</code> + <code>LinearSVC</code> (<code>python -m src.train --train</code>), ประเมิน Dev/Test, บันทึก <code>.joblib</code> และส่งออก 4×4 <code>confusion_matrix</code> ลง <code>experiments/svm_evaluation.json</code></td>
               </tr>
               <tr>
                 <td><code>src/classifier.py</code></td>
-                <td><code>DisasterSeverityClassifier</code> โหลด <code>.joblib</code>, คำนวณ <code>_softmax()</code>, และตรวจจับ OOV (<code>matched_features</code>, <code>low_confidence</code>)</td>
+                <td><code>DisasterSeverityClassifier</code> โหลด <code>.joblib</code> (ตรวจจับ Legacy/Raw-text preprocessor อัตโนมัติ), คำนวณ <code>_softmax()</code> และตรวจจับ OOV (<code>matched_features</code>, <code>low_confidence</code>)</td>
               </tr>
               <tr>
                 <td><code>src/index_builder.py</code></td>
@@ -1248,15 +1256,23 @@
               </tr>
               <tr>
                 <td><code>src/rag.py</code></td>
-                <td><code>DisasterAdvisor</code> รวม SVM + Lazy Background FAISS Warmup + Hybrid Gemini Semantic Verifier + <code>analyze_stream()</code> (SSE)</td>
+                <td><code>DisasterAdvisor</code> รวม SVM + Lazy Background FAISS Warmup + Thread-safe <code>_llms</code> Cache + <code>&lt;user_post&gt;</code> Prompt-Injection Isolation + Hybrid Gemini Verifier + <code>analyze_stream()</code></td>
+              </tr>
+              <tr>
+                <td><code>src/eval_edge_cases.py</code></td>
+                <td>ชุดทดสอบ 20 Weird Thai Edge Cases แบบ Reproducible (<code>WEIRD_THAI_EDGE_CASES</code>, CLI <code>python -m src.eval_edge_cases [--hybrid]</code> → <code>experiments/edge_case_results.json</code>)</td>
+              </tr>
+              <tr>
+                <td><code>src/eval_rag.py</code></td>
+                <td>สคริปต์ประเมินคุณภาพการค้นคืน FAISS บน <code>manuals/</code> ด้วย 12 คำถาม 2 ภาษา วัดค่า <code>Hit@3</code> และ <code>MRR</code> (<code>python -m src.eval_rag</code> → <code>experiments/rag_eval_results.json</code>)</td>
               </tr>
               <tr>
                 <td><code>src/benchmark_gpu.py</code></td>
                 <td>CLI สำหรับรัน Colab/GPU Benchmark (<code>MiniLM + 18 FE + XGBoost GPU</code> และ <code>Fine-tuned xlm-roberta-base GPU BF16</code>)</td>
               </tr>
               <tr>
-                <td><code>GPU_Model_Benchmark_Colab.ipynb</code></td>
-                <td>Notebook พร้อมรันบน Google Colab (T4/L4/A100) เพื่อสร้างผลเปรียบเทียบ <code>experiments/gpu_benchmark_results.json</code></td>
+                <td><code>GPU_Model_Benchmark_Colab.ipynb</code> &amp; <code>requirements-gpu.txt</code></td>
+                <td>Notebook พร้อมรันบน Google Colab (T4/L4/A100) และไฟล์ Dependency เสริมสำหรับ GPU/Benchmark (<code>torch</code>, <code>transformers</code>, <code>xgboost</code>, <code>lightgbm</code>)</td>
               </tr>
               <tr>
                 <td><code>src/emergency_contacts.py</code></td>
@@ -1440,12 +1456,12 @@
           <h3 class="sub-heading">Stage 1: การสกัดฟีเจอร์ (<code>FeatureUnion</code> TF-IDF + 18 Engineered Features) และการจำแนกความรุนแรง (<code>LinearSVC</code>)</h3>
 
           <h4 class="mini-heading">1.1 สถาปัตยกรรม Feature Extraction (<code>src/features.py</code> &amp; <code>src/train.py</code>)</h4>
-          <p>ใช้ <code>build_feature_union()</code> ผสานเวกเตอร์ TF-IDF สองระดับเข้ากับ <strong>18 Bilingual Engineered Features</strong> (<code>DisasterFeatureExtractor</code> + <code>MaxAbsScaler</code>) รวม <strong><code>20,000 + 35,000 + 18 = 55,018</code> มิติ</strong> (Sparse Matrix):</p>
+          <p>ใช้ <code>build_feature_union()</code> ผสานเวกเตอร์ TF-IDF สองระดับ (กำหนด <code>preprocessor=clean_text</code> เฉพาะสาขา TF-IDF) เข้ากับ <strong>18 Bilingual Engineered Features</strong> ที่รับ <strong>Raw Text</strong> โดยตรง (<code>DisasterFeatureExtractor</code> + <code>MaxAbsScaler</code>) เพื่อให้ <code>excl_count</code>, <code>quest_count</code>, <code>upper_ratio</code> และ <code>hashtag_count</code> ทำงานได้จริง รวม <strong><code>20,000 + 35,000 + 18 = 55,018</code> มิติ</strong> (Sparse Matrix):</p>
           <div class="two-col">
             <div class="info-box">
               <h4>Word-level <code>TfidfVectorizer</code></h4>
               <ul>
-                <li><code>analyzer="word"</code>, <code>ngram_range=(1, 3)</code>, <code>max_features=20000</code>, <code>sublinear_tf=True</code></li>
+                <li><code>analyzer="word"</code>, <code>preprocessor=clean_text</code>, <code>ngram_range=(1, 3)</code>, <code>max_features=20000</code>, <code>sublinear_tf=True</code></li>
                 <li><strong>ไม่ใช้ <code>stop_words='english'</code></strong> เพื่อรักษาความสมบูรณ์ของข้อความผสม 2 ภาษา</li>
                 <li>จับบริบทคำและวลีภาษาอังกฤษได้แม่นยำ (เช่น <code>flash flood</code>, <code>trapped inside</code>, <code>gas leak</code>)</li>
               </ul>
@@ -1453,7 +1469,7 @@
             <div class="info-box">
               <h4>Subword-level <code>TfidfVectorizer</code></h4>
               <ul>
-                <li><code>analyzer="char_wb"</code>, <code>ngram_range=(3, 5)</code>, <code>max_features=35000</code>, <code>sublinear_tf=True</code></li>
+                <li><code>analyzer="char_wb"</code>, <code>preprocessor=clean_text</code>, <code>ngram_range=(3, 5)</code>, <code>max_features=35000</code>, <code>sublinear_tf=True</code></li>
                 <li>หั่นอักขระย่อยขนาด 3–5 ตัวอักษรภายในขอบเขตคำ</li>
                 <li>แก้ปัญหา <strong>ภาษาไทยไม่มีการเว้นวรรค</strong> รวมถึงคำสะกดผิดและคำย่อบนโซเชียลมีเดีย</li>
               </ul>
@@ -1645,9 +1661,9 @@
 
           <h4 class="mini-heading">3.1 Hybrid Gemini 3.5 Flash Lite Semantic Severity Verifier (<code>src/rag.py</code>)</h4>
           <ul>
-            <li>ใช้ <code>ChatGoogleGenerativeAI</code> โดยตั้งค่าเริ่มต้น <code>DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"</code> (ปรับเปลี่ยนได้ผ่าน <code>GEMINI_MODEL</code>) พร้อม <code>timeout=30</code> วินาที, <code>max_retries=3</code>, Exponential Backoff และ Automatic <code>404</code>/<code>NOT_FOUND</code> Fallback (<code>FALLBACK_GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash")</code>)</li>
+            <li>ใช้ <code>ChatGoogleGenerativeAI</code> โดยตั้งค่าเริ่มต้น <code>DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"</code> (อ่าน <code>GEMINI_MODEL</code> แบบไดนามิกผ่าน <code>get_default_gemini_model()</code>) พร้อม <strong>Thread-safe <code>_llms</code> cache</strong> ภายใต้ <code>self._lock</code>, <code>timeout=30</code> วินาที, <code>max_retries=0</code> ที่ระดับ Client (ควบคุม Backoff รวมศูนย์ใน <code>_ask_gemini()</code>), Fast-fail เมื่อเจอ <code>429</code>/<code>RESOURCE_EXHAUSTED</code> และ Automatic <code>404</code>/<code>NOT_FOUND</code> Fallback (<code>FALLBACK_GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash")</code>)</li>
             <li>
-              <strong>Structured JSON Verification (<code>PROMPT_TEMPLATE</code> + <code>_parse_gemini_json</code>):</strong> สั่งให้ Gemini ตรวจสอบระดับความรุนแรงเบื้องต้นจาก SVM และคืนค่า <code>verified_severity</code>, <code>override_reason</code> และ <code>advice</code> ตามกติกาชัดเจน:
+              <strong>Prompt-Injection Isolation &amp; Structured JSON Verification (<code>PROMPT_TEMPLATE</code> + <code>_parse_gemini_json</code>):</strong> ครอบข้อความผู้ใช้ด้วย <code>&lt;user_post&gt;...&lt;/user_post&gt;</code> พร้อมคำสั่งห้ามปฏิบัติตามคำสั่งแฝงที่พยายามเปลี่ยนรูปแบบ JSON/ระดับความรุนแรง และคืนค่า <code>verified_severity</code>, <code>override_reason</code> และ <code>advice</code> ตามกติกาชัดเจน:
               <ul>
                 <li>ประโยคปฏิเสธ / ข่าวลวง / แจ้งเตือนผิดพลาด → <span class="badge badge-low">Low</span></li>
                 <li>คำเปรียบเปรย / สแลงที่ไม่ใช่ภัยพิบัติจริง → <span class="badge badge-low">Low</span></li>
@@ -1719,8 +1735,16 @@
                 <td>ทดสอบ <code>clean_text</code> (URL, <code>@mentions</code>, คงคำ <code>#hashtag</code> ทั้ง EN/TH เช่น <code>#น้ำท่วม</code>, ช่องว่าง, <code>None</code>/<code>NaN</code>) และ <code>map_severity</code> (11 คลาส → 4 ระดับ, ยก <code>ValueError</code> เมื่อเจอค่าว่าง/ไม่รู้จัก)</td>
               </tr>
               <tr>
+                <td><code>tests/test_features.py</code></td>
+                <td>ทดสอบ <code>DisasterFeatureExtractor</code> บน Raw Text (EN/TH) ครบ 18 ฟีเจอร์ (<code>excl_count</code>, <code>quest_count</code>, <code>upper_ratio</code>, <code>hashtag_count</code>, <code>net_critical</code> บนประโยคปฏิเสธ/อุปมา) และตรวจสอบ <code>build_feature_union()</code> ใช้ <code>preprocessor=clean_text</code> เฉพาะ TF-IDF</td>
+              </tr>
+              <tr>
                 <td><code>tests/test_classifier.py</code></td>
                 <td>ทดสอบการโหลด <code>.joblib</code> โดย <strong>ต้องไม่มี Warning</strong> (<code>scikit-learn==1.7.2</code>), ความถูกต้องของการทำนาย EN/TH, <code>probabilities</code>, การตรวจจับ OOV (<code>matched_features</code>, <code>low_confidence</code>), <code>FileNotFoundError</code> และ <code>ValueError</code></td>
+              </tr>
+              <tr>
+                <td><code>tests/test_rag.py</code></td>
+                <td>ทดสอบ <code>DisasterAdvisor</code> ด้วย Mock: <code>_parse_gemini_json()</code> (JSON ปกติ, Fenced JSON, Invalid Tier, Plain-text Fallback), <code>&lt;user_post&gt;</code> Prompt-Injection Isolation, <code>404</code> Fallback ภายใต้ <code>self._lock</code> และ <code>429</code> Fast-fail</td>
               </tr>
               <tr>
                 <td><code>tests/test_config_and_index.py</code></td>
@@ -1732,7 +1756,7 @@
               </tr>
               <tr>
                 <td><code>tests/test_api.py</code></td>
-                <td>ทดสอบ FastAPI <code>TestClient</code> ทุก Endpoint (<code>/</code>, <code>/api/health</code>, <code>/api/examples</code>, <code>/api/classify</code>, <code>/api/analyze</code>, <code>/api/analyze/stream</code>) รวมถึง Semantic Override, Plain-text Fallback และ Validation (<code>&gt;5000</code> chars, <code>k</code> นอกช่วง <code>1..10</code>)</td>
+                <td>ทดสอบ FastAPI <code>TestClient</code> ทุก Endpoint (<code>/</code>, <code>/api/health</code>, <code>/api/examples</code>, <code>/api/classify</code>, <code>/api/analyze</code>, <code>/api/analyze/stream</code>) รวมถึง Semantic Override, Degraded SSE Stream, Plain-text Fallback และ Validation (<code>&gt;5000</code> chars, <code>k</code> นอกช่วง <code>1..10</code>)</td>
               </tr>
               <tr>
                 <td><code>tests/test_sit.py</code></td>

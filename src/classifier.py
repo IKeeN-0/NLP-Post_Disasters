@@ -49,13 +49,22 @@ class DisasterSeverityClassifier:
             f"Required model artifact not found: '{path}'. Run 'python -m src.train --train' first."
         )
 
+    def _uses_raw_text_preprocessor(self) -> bool:
+        if hasattr(self.vectorizer, "transformer_list"):
+            transformers = dict(self.vectorizer.transformer_list)
+            word_vec = transformers.get("word")
+            if word_vec is not None and getattr(word_vec, "preprocessor", None) is not None:
+                return True
+        return False
+
     def predict(self, text: str) -> dict:
         """Predict severity tier, decision scores, and softmax probabilities for a single post."""
         if not isinstance(text, str) or not text.strip():
             raise ValueError("Input text must be a non-empty string.")
 
         cleaned = clean_text(text)
-        features = self.vectorizer.transform([cleaned])
+        vec_input = text if self._uses_raw_text_preprocessor() else cleaned
+        features = self.vectorizer.transform([vec_input])
         severity = str(self.model.predict(features)[0])
 
         decision_scores: dict[str, float] = {}
@@ -85,9 +94,9 @@ class DisasterSeverityClassifier:
         if hasattr(self.vectorizer, "transformer_list"):
             transformers = dict(self.vectorizer.transformer_list)
             if "word" in transformers:
-                matched_word = int(transformers["word"].transform([cleaned]).nnz)
+                matched_word = int(transformers["word"].transform([vec_input]).nnz)
             if "subword" in transformers:
-                matched_subword = int(transformers["subword"].transform([cleaned]).nnz)
+                matched_subword = int(transformers["subword"].transform([vec_input]).nnz)
             matched_total = matched_word + matched_subword
         else:
             matched_total = int(features.nnz)

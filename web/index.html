@@ -45,14 +45,17 @@
             <span id="status-svm" class="status-item status-idle" title="Linear SVM">
               <span class="status-dot" aria-hidden="true"></span>
               <span>SVM</span>
+              <span id="status-svm-sr" class="sr-only">กำลังตรวจสอบ</span>
             </span>
             <span id="status-faiss" class="status-item status-idle" title="FAISS Knowledge Base">
               <span class="status-dot" aria-hidden="true"></span>
               <span>FAISS</span>
+              <span id="status-faiss-sr" class="sr-only">กำลังตรวจสอบ</span>
             </span>
             <span id="status-gemini" class="status-item status-idle" title="Google Gemini">
               <span class="status-dot" aria-hidden="true"></span>
               <span>Gemini</span>
+              <span id="status-gemini-sr" class="sr-only">กำลังตรวจสอบ</span>
             </span>
           </button>
 
@@ -198,7 +201,7 @@
         </div>
 
         <!-- Results Stack (Progressive Reveal) -->
-        <div id="results-container" class="results-stack hidden" aria-live="polite">
+        <div id="results-container" class="results-stack hidden">
           <!-- 1. Severity Block -->
           <article id="severity-card" class="surface hidden">
             <div class="result-top">
@@ -252,8 +255,11 @@
             </div>
 
             <div id="gemini-warning" class="notice-bar hidden" role="status" aria-live="polite">
-              <span class="notice-title">ไม่สามารถสรุปคำแนะนำด้วย Gemini ได้ในขณะนี้</span>
-              <span id="gemini-warning-detail" class="notice-detail"></span>
+              <div class="notice-body">
+                <span id="gemini-warning-title" class="notice-title">ไม่สามารถสรุปคำแนะนำด้วย Gemini ได้ในขณะนี้</span>
+                <span id="gemini-warning-detail" class="notice-detail"></span>
+              </div>
+              <button id="btn-retry-advice" class="btn-retry-notice hidden" type="button">ลองใหม่</button>
             </div>
 
             <div id="advice-content" class="markdown-body"></div>

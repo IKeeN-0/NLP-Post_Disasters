@@ -138,6 +138,18 @@ summary:focus-visible {
   display: none !important;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* Page & Minimal Top Bar */
 .page {
   min-height: 100vh;
@@ -327,7 +339,7 @@ summary:focus-visible {
 }
 
 .char-count.char-count-warn {
-  color: var(--status-warn);
+  color: var(--high-fg);
   font-weight: 600;
 }
 
@@ -481,6 +493,7 @@ summary:focus-visible {
   font-weight: 500;
   cursor: pointer;
   text-align: left;
+  overflow-wrap: anywhere;
   transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 
@@ -746,9 +759,8 @@ summary:focus-visible {
   font-size: 0.78rem;
   font-weight: 500;
   color: var(--ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .step-item[data-state="active"] .step-label,
@@ -928,6 +940,7 @@ summary:focus-visible {
   margin: 0 0 14px;
   font-size: 0.88rem;
   color: var(--ink-secondary);
+  overflow-wrap: anywhere;
 }
 
 /* Understated Low-Confidence (OOV) & Semantic Override Notes */
@@ -1084,6 +1097,11 @@ summary:focus-visible {
   background: var(--canvas);
 }
 
+.hotline-info {
+  min-width: 0;
+  flex: 1;
+}
+
 .hotline-number {
   font-family: var(--font-mono);
   font-size: 1.15rem;
@@ -1098,6 +1116,7 @@ summary:focus-visible {
   font-size: 0.8rem;
   color: var(--ink-secondary);
   line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .hotline-copy-state {
@@ -1120,8 +1139,18 @@ summary:focus-visible {
   background: var(--high-bg);
   font-size: 0.8rem;
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.notice-body {
+  display: flex;
   flex-direction: column;
   gap: 2px;
+  flex: 1 1 200px;
+  min-width: 0;
 }
 
 .notice-title {
@@ -1132,6 +1161,23 @@ summary:focus-visible {
 .notice-detail {
   color: var(--ink-secondary);
   word-break: break-word;
+}
+
+.btn-retry-notice {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--high-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--high-fg);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.btn-retry-notice:hover {
+  background: var(--high-bg);
 }
 
 /* Clean Markdown Typography */

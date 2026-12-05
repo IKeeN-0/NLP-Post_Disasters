@@ -62,16 +62,20 @@ NLP-Post_Disasters/
 │   ├── train.py                                # CLI สำหรับฝึกสอนและบันทึกโมเดล SVM + Engineered Features
 │   ├── index_builder.py                        # CLI สำหรับซ่อมข้อความไทยและสร้างฐานข้อมูล FAISS
 │   ├── benchmark_gpu.py                        # CLI สำหรับรัน GPU Benchmark (MiniLM+XGBoost & XLM-RoBERTa)
+│   ├── eval_edge_cases.py                      # CLI ประเมิน 20 Weird Thai Edge Cases (SVM-only vs Hybrid)
+│   ├── eval_rag.py                             # CLI ประเมินคุณภาพการค้นคืน FAISS RAG (Hit@3 / MRR)
 │   └── server.py                               # FastAPI server และ REST / SSE API endpoints
 ├── web/                                        # Custom Web UI (Disaster Triage & Advisory Command Center)
 │   ├── index.html
 │   ├── styles.css
 │   └── app.js
-├── tests/                                      # ชุดทดสอบ Unit & System Integration Tests (37 tests)
+├── tests/                                      # ชุดทดสอบ Unit & System Integration Tests
 │   ├── test_preprocessing.py
+│   ├── test_features.py
 │   ├── test_classifier.py
 │   ├── test_config_and_index.py
 │   ├── test_emergency_contacts.py
+│   ├── test_rag.py
 │   ├── test_api.py
 │   └── test_sit.py                             # End-to-End System Integration Tests (SIT) บน Live Server
 ├── Dataset/
@@ -102,6 +106,7 @@ NLP-Post_Disasters/
 ├── .gitattributes
 ├── .gitignore
 ├── requirements.txt                            # รายการไลบรารีและแพ็กเกจที่จำเป็น (pinned versions)
+├── requirements-gpu.txt                        # แพ็กเกจเสริมสำหรับรัน GPU Benchmark (torch, transformers, xgboost, lightgbm)
 └── README.md                                   # เอกสารอธิบายโปรเจกต์
 ```
 
@@ -154,8 +159,8 @@ NLP-Post_Disasters/
 - **เหตุผลที่ผสานทั้งคู่ด้วย `FeatureUnion` + 18 Engineered Features (`src/features.py`) ในโมเดล Production:**
   - **Word-level (`ngram=(1, 3)`, `max_features=20,000`, `sublinear_tf=True`):** เก็บบริบทระดับคำและวลีภาษาอังกฤษ (เช่น `flash flood`, `gas leak`, `trapped inside`) ได้ชัดเจน
   - **Subword-level (`char_wb`, `ngram=(3, 5)`, `max_features=35,000`, `sublinear_tf=True`):** เก็บโครงสร้างคำภาษาไทยที่ไม่เว้นวรรค รวมถึงคำสะกดผิดและคำศัพท์เฉพาะทางของทั้ง 2 ภาษา
-  - **18 Bilingual Engineered Features (`DisasterFeatureExtractor` + `MaxAbsScaler`):** ฟีเจอร์เชิงโครงสร้าง คลังคำ 2 ภาษา และตัวคูณปฏิเสธ/คำเปรียบเปรย รวมเป็น **`55,018` มิติ** ทำให้ผลลัพธ์บน Dev Set เพิ่มขึ้นเป็น **Accuracy `0.8486` / Macro-F1 `0.7544`** และ Test Set (`34,730` ข้อความ) ได้ **Accuracy `0.8471` / Macro-F1 `0.7523`** (เทียบกับ Baseline SVM `0.8440` / `0.7479`)
-  - **OOV / Low-Confidence Detection + Hybrid Gemini Semantic Verifier:** `DisasterSeverityClassifier` ตรวจจับคำศัพท์นอกชุดข้อมูลฝึก (`matched_features`, `low_confidence`) และส่งต่อให้ **Gemini 3.5 Flash Lite Semantic Verifier** ตรวจสอบบริบทจริง (ประโยคปฏิเสธ คำเปรียบเปรย ภัยพิบัติหายาก และเกณฑ์ `Medium`) ช่วยเพิ่มความแม่นยำบนชุดทดสอบ **20 Weird Thai Edge Cases** จาก **`8/20 (40%)` → `18/20 (90%)`**
+  - **18 Bilingual Engineered Features (`DisasterFeatureExtractor` + `MaxAbsScaler`):** รับ **raw text** โดยตรง (ขณะที่สาย `word` และ `subword` ใช้ `preprocessor=clean_text`) ทำให้ฟีเจอร์อย่าง `excl_count`, `quest_count`, `upper_ratio`, `hashtag_count` ทำงานครบ 18/18 ฟีเจอร์ รวมเป็น **`55,018` มิติ** ทำผลลัพธ์บน Dev Set ได้ **Accuracy `0.8486` / Macro-F1 `0.7544`** และ Test Set (`34,730` ข้อความ) ได้ **Accuracy `0.8471` / Macro-F1 `0.7523`** (เทียบกับ Baseline SVM `0.8440` / `0.7479`)
+  - **OOV / Low-Confidence Detection + Hybrid Gemini Semantic Verifier:** `DisasterSeverityClassifier` ตรวจจับคำศัพท์นอกชุดข้อมูลฝึก (`matched_features`, `low_confidence`) และส่งต่อให้ **Gemini 3.5 Flash Lite Semantic Verifier** (ป้องกัน Prompt Injection ด้วย `<user_post>` delimiters และใช้ `_llms` cache แบบ thread-safe) ตรวจสอบบริบทจริง ช่วยเพิ่มความแม่นยำบนชุดทดสอบ **20 Weird Thai Edge Cases** จาก **`8/20 (40%)` → `18/20 (90%)`**
 
 ---
 
@@ -223,7 +228,7 @@ GEMINI_API_KEY=your_gemini_api_key_here
 - `POST /api/analyze/stream` — สตรีมผลลัพธ์แบบ Real-time 3 ขั้นตอน (`svm` → `faiss` → `done`) ผ่าน Server-Sent Events (SSE)
 
 ### 4. รัน Unit Tests และ System Integration Tests (SIT)
-ตรวจสอบความถูกต้องของโมดูลทั้งหมด (`37/37` tests ครอบคลุม OOV, Semantic Override, Plain-text Fallback และ `SIT-01`–`SIT-08`):
+ตรวจสอบความถูกต้องของโมดูลทั้งหมด (ครอบคลุม `test_features.py`, `test_rag.py`, OOV, Semantic Override, Plain-text Fallback และ `SIT-01`–`SIT-08`):
 ```bash
 # รันชุดทดสอบทั้งหมด (Unit + API + SIT)
 python -m unittest discover -s tests -v
@@ -245,6 +250,11 @@ run.bat --test
   ```bash
   python -m src.index_builder
   ```
+- **ประเมินผลเชิงวิชาการ (20 Weird Thai Edge Cases และ RAG Retrieval `Hit@3` / `MRR`):**
+  ```bash
+  python -m src.eval_edge_cases --hybrid
+  python -m src.eval_rag
+  ```
 
 ### 6. รัน Notebook (สำหรับทดลองและสำรวจข้อมูล)
 เปิดไฟล์ `Severity_of_Posts_Concerning_Disasters.ipynb` ด้วย Jupyter / VS Code หรือ Google Colab แล้วรันตามลำดับ *(หมายเหตุ: หากต้องการรันเซลล์ Gradio UI ใน Notebook ให้ติดตั้ง `gradio` เพิ่มเติมเป็นทางเลือก)*:
@@ -255,4 +265,4 @@ run.bat --test
 - **Step 5:** เปิดใช้งานหน้าเว็บ **Gradio UI** เพื่อทดลองวิเคราะห์ข้อความภัยพิบัติ
 
 - **รัน GPU Benchmark บน Google Colab (Optional สำหรับเปรียบเทียบโมเดล Deep Learning):**
-  เปิดไฟล์ `GPU_Model_Benchmark_Colab.ipynb` บน Colab GPU (T4 / L4 / A100) หรือรัน `python -m src.benchmark_gpu` เพื่อเปรียบเทียบ `MiniLM-L12-v2 + 18 FE + XGBoost (GPU)` และ `Fine-tuned xlm-roberta-base (GPU BF16)` กับโมเดล Hybrid Production (บันทึกผลที่ `experiments/gpu_benchmark_results.json`)
+  ติดตั้งแพ็กเกจเสริมจาก `requirements-gpu.txt` แล้วเปิดไฟล์ `GPU_Model_Benchmark_Colab.ipynb` บน Colab GPU (T4 / L4 / A100) หรือรัน `python -m src.benchmark_gpu` เพื่อเปรียบเทียบ `MiniLM-L12-v2 + 18 FE + XGBoost (GPU)` และ `Fine-tuned xlm-roberta-base (GPU BF16)` กับโมเดล Hybrid Production (บันทึกผลที่ `experiments/gpu_benchmark_results.json`)

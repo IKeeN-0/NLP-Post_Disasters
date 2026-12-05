@@ -50,6 +50,10 @@
     currentAdviceRaw: "",
     lastFailedMode: null,
     activeRequestId: 0,
+    healthState: {
+      faiss_loading: false,
+      faiss_ready: false,
+    },
     healthTimerId: null,
     abortController: null,
   };
@@ -60,8 +64,11 @@
     const ids = [
       "status-cluster",
       "status-svm",
+      "status-svm-sr",
       "status-faiss",
+      "status-faiss-sr",
       "status-gemini",
+      "status-gemini-sr",
       "theme-toggle",
       "theme-icon-sun",
       "theme-icon-moon",
@@ -110,7 +117,9 @@
       "advice-section",
       "btn-copy-advice",
       "gemini-warning",
+      "gemini-warning-title",
       "gemini-warning-detail",
+      "btn-retry-advice",
       "advice-content",
       "docs-details",
       "docs-count-badge",
@@ -475,11 +484,12 @@
      Health Polling (GET /api/health)
      ------------------------------------------------------------------------ */
 
-  function setStatusDot(el, variant, tooltip) {
+  function setStatusDot(el, variant, tooltip, srEl, srText) {
     if (!el) return;
     el.classList.remove("status-ok", "status-warn", "status-error", "status-idle");
     el.classList.add("status-" + variant);
     if (tooltip) el.title = tooltip;
+    if (srEl && srText !== undefined) srEl.textContent = srText;
   }
 
   async function pollHealth(manual = false) {
@@ -495,21 +505,26 @@
       if (!resp.ok) throw new Error("HTTP " + resp.status);
       const data = await resp.json();
 
+      state.healthState.faiss_loading = Boolean(data.faiss_loading);
+      state.healthState.faiss_ready = Boolean(data.faiss_ready);
+
       setStatusDot(
         dom["status-svm"],
         data.svm_ready ? "ok" : "error",
-        data.svm_ready ? "SVM: พร้อมใช้งาน" : "SVM: ไม่พร้อมใช้งาน"
+        data.svm_ready ? "SVM: พร้อมใช้งาน" : "SVM: ไม่พร้อมใช้งาน",
+        dom["status-svm-sr"],
+        data.svm_ready ? "พร้อมใช้งาน" : "ไม่พร้อมใช้งาน"
       );
 
       if (data.faiss_ready) {
-        setStatusDot(dom["status-faiss"], "ok", "FAISS: พร้อมใช้งาน");
+        setStatusDot(dom["status-faiss"], "ok", "FAISS: พร้อมใช้งาน", dom["status-faiss-sr"], "พร้อมใช้งาน");
       } else if (data.faiss_loading) {
-        setStatusDot(dom["status-faiss"], "warn", "FAISS: กำลังโหลดดัชนี...");
+        setStatusDot(dom["status-faiss"], "warn", "FAISS: กำลังโหลดดัชนี...", dom["status-faiss-sr"], "กำลังโหลดดัชนี");
         nextIntervalMs = 2500;
       } else if (data.faiss_error) {
-        setStatusDot(dom["status-faiss"], "error", "FAISS: " + String(data.faiss_error));
+        setStatusDot(dom["status-faiss"], "error", "FAISS: " + String(data.faiss_error), dom["status-faiss-sr"], "เกิดข้อผิดพลาด");
       } else {
-        setStatusDot(dom["status-faiss"], "idle", "FAISS: โหลดเมื่อใช้งาน");
+        setStatusDot(dom["status-faiss"], "idle", "FAISS: โหลดเมื่อใช้งาน", dom["status-faiss-sr"], "พร้อมโหลดเมื่อใช้งาน");
       }
 
       const modelSuffix = data.model_name ? " (" + data.model_name + ")" : "";
@@ -518,14 +533,18 @@
         data.gemini_configured ? "ok" : "warn",
         data.gemini_configured
           ? "Gemini: พร้อมใช้งาน" + modelSuffix
-          : "Gemini: ยังไม่ได้ตั้งค่า API Key" + modelSuffix
+          : "Gemini: ยังไม่ได้ตั้งค่า API Key" + modelSuffix,
+        dom["status-gemini-sr"],
+        data.gemini_configured ? "พร้อมใช้งาน" : "ยังไม่ได้ตั้งค่า API Key"
       );
 
       if (manual) showToast("อัปเดตสถานะระบบแล้ว");
     } catch {
-      setStatusDot(dom["status-svm"], "error", "ไม่สามารถเชื่อมต่อ /api/health");
-      setStatusDot(dom["status-faiss"], "error", "ไม่สามารถเชื่อมต่อ /api/health");
-      setStatusDot(dom["status-gemini"], "error", "ไม่สามารถเชื่อมต่อ /api/health");
+      state.healthState.faiss_loading = false;
+      state.healthState.faiss_ready = false;
+      setStatusDot(dom["status-svm"], "error", "ไม่สามารถเชื่อมต่อ /api/health", dom["status-svm-sr"], "ออฟไลน์");
+      setStatusDot(dom["status-faiss"], "error", "ไม่สามารถเชื่อมต่อ /api/health", dom["status-faiss-sr"], "ออฟไลน์");
+      setStatusDot(dom["status-gemini"], "error", "ไม่สามารถเชื่อมต่อ /api/health", dom["status-gemini-sr"], "ออฟไลน์");
       nextIntervalMs = 8000;
       if (manual) showToast("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้");
     } finally {
@@ -846,6 +865,8 @@
     const assembled = {
       stage_timings: {},
     };
+    let receivedDone = false;
+    let lastProgress = 16;
 
     const isCancelled = () => requestId !== state.activeRequestId || controller.signal.aborted;
 
@@ -868,19 +889,26 @@
           assembled.latency_ms = evt.stage_ms;
           assembled.stage_timings.svm = evt.stage_ms;
 
+          const isWarmingFaiss = state.healthState.faiss_loading === true;
+          lastProgress = 50;
           setStepState("svm", "done", formatLatency(evt.stage_ms), "");
-          setStepState("faiss", "active", "กำลังค้นหา...", "");
-          setPipelineProgress(50, true);
+          setStepState("faiss", "active", isWarmingFaiss ? "กำลังโหลดดัชนี..." : "กำลังค้นหา...", "");
+          setPipelineProgress(lastProgress, true);
 
           renderSeverityBlock(assembled, true, { isStreamingPending: true });
           renderEmergencyContacts(assembled.emergency_contacts);
-          setPendingNote("กำลังค้นหาคู่มือที่เกี่ยวข้องจาก FAISS...");
+          setPendingNote(
+            isWarmingFaiss
+              ? "กำลังโหลดดัชนี FAISS ครั้งแรกและค้นหาคู่มือ..."
+              : "กำลังค้นหาคู่มือที่เกี่ยวข้องจาก FAISS..."
+          );
         } else if (evt.stage === "faiss") {
           assembled.retrieved_docs = evt.retrieved_docs || [];
           assembled.faiss_ok = evt.faiss_ok !== false;
           assembled.faiss_error = evt.faiss_error || null;
           assembled.stage_timings.faiss = evt.stage_ms;
 
+          lastProgress = 82;
           setStepState(
             "faiss",
             assembled.faiss_ok ? "done" : "warn",
@@ -888,11 +916,12 @@
             assembled.faiss_error || ""
           );
           setStepState("gemini", "active", "กำลังสรุป...", "");
-          setPipelineProgress(82, true);
+          setPipelineProgress(lastProgress, true);
 
           renderManualDocs(assembled.retrieved_docs);
           setPendingNote("กำลังสรุปแนวทางรับมือด้วย Gemini...");
         } else if (evt.stage === "done") {
+          receivedDone = true;
           const prevContactsCount = Array.isArray(assembled.emergency_contacts)
             ? assembled.emergency_contacts.length
             : 0;
@@ -912,6 +941,7 @@
           assembled.latency_ms = typeof evt.latency_ms === "number" ? evt.latency_ms : assembled.latency_ms;
           assembled.stage_timings.done = evt.stage_ms;
 
+          lastProgress = 100;
           setStepState(
             "gemini",
             assembled.gemini_ok ? "done" : "warn",
@@ -944,8 +974,29 @@
 
     if (!isCancelled()) {
       state.abortController = null;
-      setPipelineProgress(100, false);
       setPendingNote("");
+
+      if (!receivedDone) {
+        // Premature SSE EOF: stop active spinners and surface explicit retryable error
+        for (const stepKey of ["svm", "faiss", "gemini"]) {
+          const el = dom["step-" + stepKey];
+          const cur = el ? el.getAttribute("data-state") : "";
+          if (cur === "active" || cur === "idle") {
+            setStepState(stepKey, "warn", "ขาดการเชื่อมต่อ", "การเชื่อมต่อสตรีมถูกตัดก่อนเสร็จสมบูรณ์");
+          }
+        }
+        setPipelineProgress(lastProgress, false);
+        state.lastFailedMode = "analyze";
+        if (assembled.severity) {
+          renderSeverityNotices(assembled, { isAnalyze: true, isStreamingPending: false });
+        } else {
+          restoreIdleOrResultView();
+        }
+        showInputError("การเชื่อมต่อสตรีมถูกตัดก่อนได้รับผลลัพธ์ครบถ้วน — กรุณากดลองใหม่", { showRetry: true });
+        return;
+      }
+
+      setPipelineProgress(100, false);
     }
   }
 
@@ -1106,17 +1157,19 @@
     }
 
     if (oovEl && oovTextEl) {
-      if (data.low_confidence === true && !isOverridden) {
+      if (data.low_confidence === true) {
         const mf = data.matched_features;
         const total = mf && typeof mf.total === "number" ? mf.total : null;
         const detail = total !== null ? "คำนอกชุดข้อมูล · matched " + total + " features" : "คำนอกชุดข้อมูล";
         let suffix = "แนะนำวิเคราะห์ด้วย Gemini";
         if (options.isStreamingPending) {
           suffix = "กำลังตรวจสอบความหมายด้วย Gemini...";
+        } else if (isOverridden) {
+          suffix = "ตรวจสอบและปรับระดับด้วย Gemini แล้ว";
         } else if (options.isAnalyze && data.gemini_ok !== false) {
           suffix = "ตรวจสอบความหมายด้วย Gemini แล้ว";
         }
-        oovTextEl.textContent = "ความมั่นใจต่ำ (" + detail + ") — " + suffix;
+        oovTextEl.textContent = "ความมั่นใจ SVM ต่ำ (" + detail + ") — " + suffix;
         oovEl.classList.remove("hidden");
       } else {
         oovEl.classList.add("hidden");
@@ -1125,8 +1178,25 @@
     }
   }
 
+  function findTopSvmTier(data) {
+    const probs = data && data.probabilities && typeof data.probabilities === "object" ? data.probabilities : null;
+    if (probs) {
+      let bestTier = null;
+      let bestVal = -Infinity;
+      for (const tierName of TIER_ORDER) {
+        const val = typeof probs[tierName] === "number" ? probs[tierName] : -Infinity;
+        if (val > bestVal) {
+          bestVal = val;
+          bestTier = tierName;
+        }
+      }
+      if (bestTier && bestVal > -Infinity) return bestTier;
+    }
+    return normalizeTier((data && (data.svm_severity || data.severity)) || "Low");
+  }
+
   function renderSeverityBlock(data, isAnalyze, options = {}) {
-    const tier = normalizeTier(data.severity);
+    const topSvmTier = findTopSvmTier(data);
 
     updateSeverityHeroHeader(data);
     renderSeverityNotices(data, {
@@ -1150,7 +1220,7 @@
         const pct = (Math.max(0, Math.min(1, raw)) * 100).toFixed(1);
 
         const row = document.createElement("div");
-        row.className = "score-row" + (tierName === tier ? " is-top" : "");
+        row.className = "score-row" + (tierName === topSvmTier ? " is-top" : "");
         row.innerHTML =
           '<span class="score-label">' + escapeHtml(tierName) + "</span>" +
           '<div class="score-track" role="progressbar" aria-label="' + escapeHtml(tierName) + '" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100">' +
@@ -1197,7 +1267,7 @@
       tile.className = "hotline-tile";
       tile.setAttribute("aria-label", "คัดลอกหมายเลข " + number + " " + name);
       tile.innerHTML =
-        "<div>" +
+        '<div class="hotline-info">' +
         '<div class="hotline-number">' + escapeHtml(number) + "</div>" +
         '<div class="hotline-name">' + escapeHtml(name) + "</div>" +
         "</div>" +
@@ -1226,24 +1296,39 @@
   function renderAdviceBlock(data) {
     const section = dom["advice-section"];
     const warningEl = dom["gemini-warning"];
+    const warningTitle = dom["gemini-warning-title"];
     const warningDetail = dom["gemini-warning-detail"];
+    const retryAdviceBtn = dom["btn-retry-advice"];
+    const copyBtn = dom["btn-copy-advice"];
     const contentEl = dom["advice-content"];
     if (!section || !contentEl) return;
 
     const geminiOk = data.gemini_ok !== false;
     if (warningEl && warningDetail) {
       if (!geminiOk) {
+        const errRaw = String(data.gemini_error || "");
+        const isRateLimit = /429|RESOURCE_EXHAUSTED|quota|rate\s*limit/i.test(errRaw);
+        if (warningTitle) {
+          warningTitle.textContent = isRateLimit
+            ? "Gemini API ถูกจำกัดอัตราการใช้งานชั่วคราว (429 Rate Limit)"
+            : "ไม่สามารถสรุปคำแนะนำด้วย Gemini ได้ในขณะนี้";
+        }
+        warningDetail.textContent = isRateLimit
+          ? "โควตาการใช้งานชั่วคราวเต็ม กรุณารอสักครู่แล้วกดลองใหม่ (ผลประเมินความรุนแรงและสายด่วนฉุกเฉินยังคงใช้งานได้ตามปกติ)"
+          : errRaw || "ยังสามารถดูผลประเมินความรุนแรงและเอกสารคู่มืออ้างอิงด้านล่างได้";
         warningEl.classList.remove("hidden");
-        warningDetail.textContent = data.gemini_error
-          ? String(data.gemini_error)
-          : "ยังสามารถดูผลประเมินความรุนแรงและเอกสารคู่มืออ้างอิงด้านล่างได้";
+        if (retryAdviceBtn) retryAdviceBtn.classList.remove("hidden");
       } else {
         warningEl.classList.add("hidden");
         warningDetail.textContent = "";
+        if (retryAdviceBtn) retryAdviceBtn.classList.add("hidden");
       }
     }
 
     state.currentAdviceRaw = String(data.advice || "");
+    if (copyBtn) {
+      copyBtn.classList.toggle("hidden", !state.currentAdviceRaw.trim());
+    }
     contentEl.innerHTML = renderSafeMarkdown(state.currentAdviceRaw);
     revealElement(section);
   }
@@ -1336,6 +1421,12 @@
     if (dom["btn-retry-request"]) {
       dom["btn-retry-request"].addEventListener("click", () => {
         runRequest(state.lastFailedMode || "analyze");
+      });
+    }
+
+    if (dom["btn-retry-advice"]) {
+      dom["btn-retry-advice"].addEventListener("click", () => {
+        runRequest("analyze");
       });
     }
 

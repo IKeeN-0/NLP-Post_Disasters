@@ -6,11 +6,12 @@ import logging
 from pathlib import Path
 import time
 import numpy as np
-from sklearn.metrics import accuracy_score, f1_score
+from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
 from sklearn.utils.class_weight import compute_sample_weight
 import torch
 
 from src.config import DEFAULT_EMBEDDING_MODEL, PROJECT_ROOT, configure_logging
+from src.eval_edge_cases import WEIRD_THAI_EDGE_CASES
 from src.features import DisasterFeatureExtractor
 from src.preprocessing import clean_text, load_dataset_splits
 
@@ -20,34 +21,14 @@ LABELS: tuple[str, ...] = ("Critical", "High", "Medium", "Low")
 LABEL_TO_ID: dict[str, int] = {lbl: idx for idx, lbl in enumerate(LABELS)}
 ID_TO_LABEL: dict[int, str] = {idx: lbl for idx, lbl in enumerate(LABELS)}
 
-WEIRD_THAI_EDGE_CASES: list[tuple[int, str, list[str], str]] = [
-    (1, "OOD", ["Critical"], "อุกกาบาตตกที่หอไอ่พี"),
-    (2, "OOD", ["Critical"], "เขื่อนแตกแล้ว น้ำกำลังทะลักเข้าหมู่บ้าน หนีขึ้นดอยด่วน"),
-    (3, "OOD", ["Critical"], "สารเคมีรั่วไหลในนิคมอุตสาหกรรม มีกลิ่นฉุนแสบตา คนเริ่มหมดสติ"),
-    (4, "OOD", ["Critical"], "แผ่นดินยุบเป็นหลุมยักษ์กลางถนน รถตกลงไป 2 คัน"),
-    (5, "Typo/Colloq", ["Critical"], "ไฟใหม้ตึกข้างๆ ควันดำท่วมเลย ช้วยด้วยยย"),
-    (6, "Colloquial", ["Critical"], "น้ำท่วมมิดหลังคาแล้ว ช่วยที อยู่บนหลังคา 4 คน มีเด็กเล็ก"),
-    (7, "Short", ["Critical"], "ตึกถล่ม!! คนติดอยู่ข้างใน"),
-    (8, "Mild/Uncert", ["Medium", "High"], "แผ่นดินไหวมั้ยเมื่อกี้ โคมไฟแกว่งแรงมาก"),
-    (9, "Implicit", ["Critical"], "แม่หายใจไม่ออก ควันเต็มห้อง ออกประตูไม่ได้"),
-    (10, "Implicit", ["Critical", "High"], "น้ำเข้ามาในบ้านถึงเอวแล้ว ไฟดับหมด โทรหาใครไม่ติดเลย"),
-    (11, "Implicit", ["Critical"], "ติดอยู่ในลิฟต์ตึกชั้น 12 หลังตึกสั่น อากาศเริ่มไม่พอ"),
-    (12, "Negation", ["Low"], "ไม่มีผู้บาดเจ็บหรือเสียชีวิตจากเหตุแผ่นดินไหวครั้งนี้ ทุกคนปลอดภัยดี"),
-    (13, "FakeNews", ["Low"], "ข่าวปลอมนะครับ ไม่ได้มีน้ำท่วมหรือเขื่อนแตกแต่อย่างใด"),
-    (14, "Drill", ["Low"], "ซ้อมหนีไฟประจำปีที่ตึกคณะ ไม่ใช่ไฟไหม้จริงครับ"),
-    (15, "Metaphor", ["Low"], "ไฟไหม้ในใจเธอ"),
-    (16, "Metaphor", ["Low"], "สอบไฟนอลพังพินาศเหมือนโดนระเบิดลง"),
-    (17, "Metaphor", ["Low"], "งานท่วมหัวเอาตัวไม่รอดแล้ว ช่วยด้วย"),
-    (18, "Metaphor", ["Low"], "ฝนตกหนักมาก รถติดเหมือนโลกจะแตก"),
-    (19, "Relief", ["Medium"], "เปิดรับบริจาคข้าวกล่อง น้ำดื่ม และเสื้อชูชีพ ส่งไปช่วยผู้ประสบภัยน้ำท่วมเชียงรายครับ"),
-    (20, "Volunteer", ["Medium"], "ต้องการอาสาสมัครช่วยแพ็คถุงยังชีพที่ศาลาประชาคมพรุ่งนี้ 9 โมงเช้า"),
-]
 
-
-def _eval_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, float]:
+def _eval_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
     return {
         "accuracy": round(float(accuracy_score(y_true, y_pred)), 4),
         "macro_f1": round(float(f1_score(y_true, y_pred, average="macro")), 4),
+        "confusion_matrix": confusion_matrix(
+            y_true, y_pred, labels=list(range(len(LABELS)))
+        ).tolist(),
     }
 
 
@@ -82,24 +63,25 @@ def run_minilm_xgboost_experiment(splits: dict) -> dict:
 
     extractor = DisasterFeatureExtractor()
 
-    def build_features(texts: list[str]) -> np.ndarray:
+    def build_features(raw_texts: list[str]) -> np.ndarray:
+        cleaned_texts = [clean_text(t) for t in raw_texts]
         embs = st_model.encode(
-            texts,
+            cleaned_texts,
             batch_size=256,
             show_progress_bar=False,
             convert_to_numpy=True,
             normalize_embeddings=True,
         )
-        eng = extractor.transform(texts).toarray()
+        eng = extractor.transform(raw_texts).toarray()
         return np.hstack([embs, eng]).astype(np.float32)
 
     t0 = time.perf_counter()
-    x_train = build_features(splits["train"]["cleaned_text"].tolist())
-    x_dev = build_features(splits["dev"]["cleaned_text"].tolist())
-    x_test = build_features(splits["test"]["cleaned_text"].tolist())
-    x_test_en = build_features(splits["test_en"]["cleaned_text"].tolist())
-    x_test_th = build_features(splits["test_th"]["cleaned_text"].tolist())
-    edge_texts = [clean_text(t) for _, _, _, t in WEIRD_THAI_EDGE_CASES]
+    x_train = build_features(splits["train"]["text"].fillna("").astype(str).tolist())
+    x_dev = build_features(splits["dev"]["text"].fillna("").astype(str).tolist())
+    x_test = build_features(splits["test"]["text"].fillna("").astype(str).tolist())
+    x_test_en = build_features(splits["test_en"]["text"].fillna("").astype(str).tolist())
+    x_test_th = build_features(splits["test_th"]["text"].fillna("").astype(str).tolist())
+    edge_texts = [t for _, _, _, t in WEIRD_THAI_EDGE_CASES]
     x_edge = build_features(edge_texts)
 
     y_train = np.array([LABEL_TO_ID[y] for y in splits["train"]["severity"]])
@@ -167,6 +149,9 @@ def run_xlmr_experiment(
         raise RuntimeError("CUDA GPU is required for XLM-RoBERTa fine-tuning.")
 
     device = torch.device("cuda")
+    np.random.seed(42)
+    torch.manual_seed(42)
+    torch.cuda.manual_seed_all(42)
     use_bf16 = torch.cuda.is_bf16_supported()
     amp_dtype = torch.bfloat16 if use_bf16 else torch.float16
     precision_label = "BF16" if use_bf16 else "FP16"

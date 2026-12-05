@@ -1,12 +1,13 @@
 """CLI training script for bilingual Disaster Severity models (LinearSVC / LightGBM)."""
 
 import argparse
+import json
 import logging
 import joblib
-from sklearn.metrics import accuracy_score, classification_report, f1_score
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
 from sklearn.svm import LinearSVC
 
-from src.config import MODEL_PATH, VECTORIZER_PATH, configure_logging
+from src.config import MODEL_PATH, PROJECT_ROOT, VECTORIZER_PATH, configure_logging
 from src.features import build_feature_union
 from src.preprocessing import load_dataset_splits
 
@@ -48,9 +49,12 @@ def build_estimator(model_type: str = "svm"):
 def train_and_evaluate(save_artifacts: bool = False, model_type: str = "svm"):
     """Train the FeatureUnion + estimator, log Dev/Test reports, and optionally save."""
     splits = load_dataset_splits(apply_preprocessing=True)
-    x_train, y_train = splits["train"]["cleaned_text"], splits["train"]["severity"]
-    x_dev, y_dev = splits["dev"]["cleaned_text"], splits["dev"]["severity"]
-    x_test, y_test = splits["test"]["cleaned_text"], splits["test"]["severity"]
+    x_train = splits["train"]["text"].fillna("").astype(str)
+    y_train = splits["train"]["severity"]
+    x_dev = splits["dev"]["text"].fillna("").astype(str)
+    y_dev = splits["dev"]["severity"]
+    x_test = splits["test"]["text"].fillna("").astype(str)
+    y_test = splits["test"]["severity"]
 
     logger.info("Fitting FeatureUnion vectorizer on %d training rows...", len(x_train))
     vectorizer = build_vectorizer()
@@ -65,6 +69,11 @@ def train_and_evaluate(save_artifacts: bool = False, model_type: str = "svm"):
     labels = ["Critical", "High", "Medium", "Low"]
     dev_pred = model.predict(x_dev_vec)
     test_pred = model.predict(x_test_vec)
+    dev_cm = confusion_matrix(y_dev, dev_pred, labels=labels).tolist()
+    test_cm = confusion_matrix(y_test, test_pred, labels=labels).tolist()
+    dev_report_dict = classification_report(y_dev, dev_pred, labels=labels, output_dict=True)
+    test_report_dict = classification_report(y_test, test_pred, labels=labels, output_dict=True)
+
     logger.info(
         "Dev Set (%d rows): Acc=%.4f, Macro-F1=%.4f\n%s",
         len(x_dev),
@@ -79,6 +88,29 @@ def train_and_evaluate(save_artifacts: bool = False, model_type: str = "svm"):
         f1_score(y_test, test_pred, average="macro"),
         classification_report(y_test, test_pred, labels=labels),
     )
+
+    eval_out = PROJECT_ROOT / "experiments" / "svm_evaluation.json"
+    eval_out.parent.mkdir(parents=True, exist_ok=True)
+    eval_payload = {
+        "model_type": model_type,
+        "labels": labels,
+        "dev": {
+            "num_rows": len(x_dev),
+            "accuracy": round(float(accuracy_score(y_dev, dev_pred)), 4),
+            "macro_f1": round(float(f1_score(y_dev, dev_pred, average="macro")), 4),
+            "confusion_matrix": dev_cm,
+            "classification_report": dev_report_dict,
+        },
+        "test": {
+            "num_rows": len(x_test),
+            "accuracy": round(float(accuracy_score(y_test, test_pred)), 4),
+            "macro_f1": round(float(f1_score(y_test, test_pred, average="macro")), 4),
+            "confusion_matrix": test_cm,
+            "classification_report": test_report_dict,
+        },
+    }
+    eval_out.write_text(json.dumps(eval_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    logger.info("Saved evaluation metrics & confusion matrices to %s", eval_out)
 
     if save_artifacts:
         joblib.dump(model, MODEL_PATH)

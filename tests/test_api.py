@@ -83,6 +83,8 @@ class TestDisasterAPI(unittest.TestCase):
             self.client.post("/api/classify", json={"text": "a" * (MAX_TEXT_LENGTH + 1)}).status_code,
             422,
         )
+        padded_valid = "   " + ("a" * MAX_TEXT_LENGTH) + "   "
+        self.assertEqual(self.client.post("/api/classify", json={"text": padded_valid}).status_code, 200)
 
     def test_analyze_with_mocked_faiss_and_gemini(self):
         advisor = get_advisor()
@@ -246,6 +248,35 @@ class TestDisasterAPI(unittest.TestCase):
         self.assertFalse(data["severity_overridden"])
         self.assertEqual(data["override_reason"], "")
         self.assertEqual(data["advice"], plain)
+
+    def test_analyze_stream_degraded_faiss_and_gemini(self):
+        advisor = get_advisor()
+        with (
+            patch.object(advisor, "ensure_index_loaded", return_value=False),
+            patch.object(advisor, "_faiss_error", "Mocked FAISS unavailable"),
+            patch.object(
+                advisor,
+                "_ask_gemini",
+                return_value=("", False, "429 RESOURCE_EXHAUSTED: mocked rate limit"),
+            ),
+        ):
+            resp = self.client.post(
+                "/api/analyze/stream",
+                json={"text": "Flash flood warning near highway!", "k": 3},
+            )
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("text/event-stream", resp.headers.get("content-type", ""))
+        events = [
+            json.loads(line[len("data: "):])
+            for line in resp.text.splitlines()
+            if line.startswith("data: ")
+        ]
+        self.assertEqual([e["stage"] for e in events], ["svm", "faiss", "done"])
+        self.assertFalse(events[1]["faiss_ok"])
+        self.assertEqual(events[1]["retrieved_docs"], [])
+        self.assertFalse(events[2]["gemini_ok"])
+        self.assertIn("429 RESOURCE_EXHAUSTED", events[2]["gemini_error"])
 
 
 if __name__ == "__main__":

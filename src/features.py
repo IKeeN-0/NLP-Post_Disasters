@@ -9,6 +9,8 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.pipeline import FeatureUnion, Pipeline
 from sklearn.preprocessing import MaxAbsScaler
 
+from src.preprocessing import clean_text
+
 CRITICAL_LEXICON: tuple[str, ...] = (
     # English
     "killed", "dead", "death", "deaths", "fatal", "fatality", "fatalities",
@@ -144,7 +146,7 @@ class DisasterFeatureExtractor(BaseEstimator, TransformerMixin):
 
 
 def build_feature_union() -> FeatureUnion:
-    """Create bilingual Word + Subword TF-IDF + Scaled Engineered FeatureUnion."""
+    """Create bilingual Word + Subword TF-IDF (with clean_text) + Raw Engineered FeatureUnion."""
     return FeatureUnion([
         (
             "word",
@@ -153,6 +155,7 @@ def build_feature_union() -> FeatureUnion:
                 ngram_range=(1, 3),
                 max_features=20000,
                 sublinear_tf=True,
+                preprocessor=clean_text,
             ),
         ),
         (
@@ -162,6 +165,7 @@ def build_feature_union() -> FeatureUnion:
                 ngram_range=(3, 5),
                 max_features=35000,
                 sublinear_tf=True,
+                preprocessor=clean_text,
             ),
         ),
         (

@@ -31,9 +31,9 @@ if (-not (Test-Path (Join-Path $PSScriptRoot ".env"))) {
     Write-Host "[INFO] Continuing in local SVM classification mode..." -ForegroundColor Yellow
 }
 
-& $pythonExe -c "import fastapi, uvicorn" 2>$null
+& $pythonExe -c "import fastapi, uvicorn, sklearn, joblib, pandas" 2>$null
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "[ERROR] Missing required packages (fastapi, uvicorn). Run: pip install -r requirements.txt" -ForegroundColor Red
+    Write-Host "[ERROR] Missing required packages (fastapi, uvicorn, scikit-learn, joblib, pandas). Run: pip install -r requirements.txt" -ForegroundColor Red
     exit 1
 }
 

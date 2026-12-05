@@ -16,9 +16,9 @@ if not exist ".env" (
     echo [INFO] Continuing in local SVM classification mode...
 )
 
-"%PYTHON_EXE%" -c "import fastapi, uvicorn" >nul 2>&1
+"%PYTHON_EXE%" -c "import fastapi, uvicorn, sklearn, joblib, pandas" >nul 2>&1
 if errorlevel 1 (
-    echo [ERROR] Missing required packages: fastapi, uvicorn. Run: pip install -r requirements.txt
+    echo [ERROR] Missing required packages: fastapi, uvicorn, scikit-learn, joblib, pandas. Run: pip install -r requirements.txt
     exit /b 1
 )
 

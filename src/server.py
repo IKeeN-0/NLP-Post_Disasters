@@ -119,32 +119,29 @@ if WEB_DIR.is_dir():
     app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
 
 
-def _validate_post_text(value: str) -> str:
-    stripped = value.strip()
-    if not stripped:
-        raise ValueError("Input text must not be empty.")
-    if len(stripped) > MAX_TEXT_LENGTH:
-        raise ValueError(f"Input text exceeds maximum length of {MAX_TEXT_LENGTH} characters.")
-    return stripped
+def _strip_post_text(value):
+    if isinstance(value, str):
+        return value.strip()
+    return value
 
 
 class ClassifyRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=MAX_TEXT_LENGTH, description="Disaster post text (TH or EN)")
 
-    @field_validator("text")
+    @field_validator("text", mode="before")
     @classmethod
-    def check_text(cls, value: str) -> str:
-        return _validate_post_text(value)
+    def strip_text(cls, value):
+        return _strip_post_text(value)
 
 
 class AnalyzeRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=MAX_TEXT_LENGTH, description="Disaster post text (TH or EN)")
     k: int = Field(DEFAULT_TOP_K, ge=1, le=10, description="Number of manual chunks to retrieve")
 
-    @field_validator("text")
+    @field_validator("text", mode="before")
     @classmethod
-    def check_text(cls, value: str) -> str:
-        return _validate_post_text(value)
+    def strip_text(cls, value):
+        return _strip_post_text(value)
 
 
 @app.get("/")
