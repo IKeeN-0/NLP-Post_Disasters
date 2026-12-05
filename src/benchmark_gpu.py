@@ -161,8 +161,12 @@ def run_xlmr_experiment(splits: dict, checkpoint_dir: Path) -> dict:
         raise RuntimeError("CUDA GPU is required for XLM-RoBERTa fine-tuning.")
 
     device = torch.device("cuda")
+    use_bf16 = torch.cuda.is_bf16_supported()
+    amp_dtype = torch.bfloat16 if use_bf16 else torch.float16
+    precision_label = "BF16" if use_bf16 else "FP16"
+    scaler = torch.amp.GradScaler("cuda", enabled=not use_bf16)
     model_id = "xlm-roberta-base"
-    logger.info("Experiment B: Fine-tuning %s on %s (BF16)...", model_id, torch.cuda.get_device_name(0))
+    logger.info("Experiment B: Fine-tuning %s on %s (%s)...", model_id, torch.cuda.get_device_name(0), precision_label)
 
     tokenizer = AutoTokenizer.from_pretrained(model_id)
 
@@ -217,7 +221,7 @@ def run_xlmr_experiment(splits: dict, checkpoint_dir: Path) -> dict:
             for batch in loader:
                 input_ids = batch["input_ids"].to(device, non_blocking=True)
                 attention_mask = batch["attention_mask"].to(device, non_blocking=True)
-                with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                with torch.amp.autocast("cuda", dtype=amp_dtype):
                     logits = model(input_ids=input_ids, attention_mask=attention_mask).logits
                 preds.append(logits.argmax(dim=-1).cpu().numpy())
         return np.concatenate(preds)
@@ -233,11 +237,12 @@ def run_xlmr_experiment(splits: dict, checkpoint_dir: Path) -> dict:
             input_ids = batch["input_ids"].to(device, non_blocking=True)
             attention_mask = batch["attention_mask"].to(device, non_blocking=True)
             labels_t = batch["labels"].to(device, non_blocking=True)
-            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+            with torch.amp.autocast("cuda", dtype=amp_dtype):
                 logits = model(input_ids=input_ids, attention_mask=attention_mask).logits
                 loss = criterion(logits, labels_t)
-            loss.backward()
-            optimizer.step()
+            scaler.scale(loss).backward()
+            scaler.step(optimizer)
+            scaler.update()
 
         dev_pred = predict_loader(dev_loader)
         dev_m = _eval_metrics(np.array(y_dev), dev_pred)
@@ -259,7 +264,7 @@ def run_xlmr_experiment(splits: dict, checkpoint_dir: Path) -> dict:
             for batch in loader:
                 input_ids = batch["input_ids"].to(device, non_blocking=True)
                 attention_mask = batch["attention_mask"].to(device, non_blocking=True)
-                with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                with torch.amp.autocast("cuda", dtype=amp_dtype):
                     logits = best_model(input_ids=input_ids, attention_mask=attention_mask).logits
                 preds.append(logits.argmax(dim=-1).cpu().numpy())
         return np.concatenate(preds)
@@ -274,18 +279,18 @@ def run_xlmr_experiment(splits: dict, checkpoint_dir: Path) -> dict:
     # Single-post GPU latency
     enc_one = tokenizer([edge_texts[0]], truncation=True, padding="max_length", max_length=128, return_tensors="pt").to(device)
     with torch.no_grad():
-        with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+        with torch.amp.autocast("cuda", dtype=amp_dtype):
             _ = best_model(**enc_one).logits
         torch.cuda.synchronize()
         lat_t0 = time.perf_counter()
         for _ in range(50):
-            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+            with torch.amp.autocast("cuda", dtype=amp_dtype):
                 _ = best_model(**enc_one).logits
         torch.cuda.synchronize()
     latency_ms = round(((time.perf_counter() - lat_t0) / 50) * 1000, 2)
 
     return {
-        "name": "Fine-tuned xlm-roberta-base (GPU BF16)",
+        "name": f"Fine-tuned xlm-roberta-base (GPU {precision_label})",
         "train_time_s": train_s,
         "inference_latency_ms": latency_ms,
         "dev": _eval_metrics(np.array(y_dev), dev_pred),
