@@ -14,6 +14,7 @@ with warnings.catch_warnings():
     )
     from fastapi.testclient import TestClient
     from src.config import MAX_TEXT_LENGTH
+from src.rag import DisasterAdvisor
 from src.server import app, get_advisor
 
 VALID_TIERS = {"Critical", "High", "Medium", "Low"}
@@ -277,6 +278,135 @@ class TestDisasterAPI(unittest.TestCase):
         self.assertEqual(events[1]["retrieved_docs"], [])
         self.assertFalse(events[2]["gemini_ok"])
         self.assertIn("429 RESOURCE_EXHAUSTED", events[2]["gemini_error"])
+
+    def test_health_reports_false_for_placeholder_and_empty_api_keys(self):
+        clf = get_advisor().classifier
+        for label, env_val, explicit_key in (
+            ("placeholder", "your_gemini_api_key_here", None),
+            ("explicit_empty", "real-env-key", ""),
+        ):
+            with (
+                self.subTest(case=label),
+                patch("src.rag.load_env", return_value=False),
+                patch.dict(os.environ, {"GEMINI_API_KEY": env_val}, clear=False),
+            ):
+                temp_advisor = DisasterAdvisor(
+                    classifier=clf,
+                    index_dir="nonexistent_index_for_test",
+                    api_key=explicit_key,
+                )
+                with patch("src.server.get_advisor", return_value=temp_advisor):
+                    resp = self.client.get("/api/health")
+
+            self.assertEqual(resp.status_code, 200)
+            data = resp.json()
+            self.assertTrue(data["svm_ready"])
+            self.assertFalse(data["gemini_configured"])
+
+    def test_analyze_stream_missing_or_offline_gemini_fallback(self):
+        clf = get_advisor().classifier
+        fake_doc = MagicMock()
+        fake_doc.page_content = "คู่มือรับมือน้ำท่วมฉับพลัน: อพยพขึ้นที่สูง"
+        fake_doc.metadata = {"source": "manuals/flood.pdf", "page": 4}
+        fake_vs = MagicMock()
+        fake_vs.similarity_search.return_value = [fake_doc]
+
+        # Case 1: Missing/empty API key
+        with patch("src.rag.load_env", return_value=False):
+            missing_advisor = DisasterAdvisor(
+                classifier=clf,
+                index_dir="nonexistent_index_for_test",
+                api_key="",
+            )
+        missing_advisor._vector_db = fake_vs
+        with (
+            patch("src.server.get_advisor", return_value=missing_advisor),
+            patch.object(missing_advisor, "ensure_index_loaded", return_value=True),
+        ):
+            resp_missing = self.client.post(
+                "/api/analyze/stream",
+                json={"text": "Flash flood warning near highway!", "k": 3},
+            )
+
+        self.assertEqual(resp_missing.status_code, 200)
+        events_missing = [
+            json.loads(line[len("data: "):])
+            for line in resp_missing.text.splitlines()
+            if line.startswith("data: ")
+        ]
+        self.assertEqual([e["stage"] for e in events_missing], ["svm", "faiss", "done"])
+        self.assertTrue(events_missing[1]["faiss_ok"])
+        self.assertFalse(events_missing[2]["gemini_ok"])
+        self.assertIn("Missing GEMINI_API_KEY", events_missing[2]["gemini_error"])
+        self.assertEqual(events_missing[2]["severity"], events_missing[2]["svm_severity"])
+        self.assertEqual(events_missing[2]["severity"], events_missing[0]["severity"])
+        self.assertFalse(events_missing[2]["severity_overridden"])
+        self.assertEqual(events_missing[2]["emergency_contacts"], events_missing[0]["emergency_contacts"])
+
+        # Case 2: Offline ConnectionError fast-fail without sleep
+        with patch("src.rag.load_env", return_value=False):
+            offline_advisor = DisasterAdvisor(
+                classifier=clf,
+                index_dir="nonexistent_index_for_test",
+                api_key="test-dummy-key",
+            )
+        offline_advisor._vector_db = fake_vs
+        llm_offline = MagicMock()
+        llm_offline.invoke.side_effect = ConnectionError("network unreachable")
+
+        with (
+            patch("src.server.get_advisor", return_value=offline_advisor),
+            patch.object(offline_advisor, "ensure_index_loaded", return_value=True),
+            patch.object(offline_advisor, "_ensure_llm", return_value=(llm_offline, None)),
+            patch("src.rag.time.sleep") as mock_sleep,
+        ):
+            resp_offline = self.client.post(
+                "/api/analyze/stream",
+                json={"text": "Flash flood warning near highway!", "k": 3},
+            )
+
+        self.assertEqual(resp_offline.status_code, 200)
+        events_offline = [
+            json.loads(line[len("data: "):])
+            for line in resp_offline.text.splitlines()
+            if line.startswith("data: ")
+        ]
+        self.assertEqual([e["stage"] for e in events_offline], ["svm", "faiss", "done"])
+        self.assertTrue(events_offline[1]["faiss_ok"])
+        self.assertFalse(events_offline[2]["gemini_ok"])
+        self.assertIn("ConnectionError", events_offline[2]["gemini_error"])
+        self.assertEqual(events_offline[2]["severity"], events_offline[2]["svm_severity"])
+        self.assertFalse(events_offline[2]["severity_overridden"])
+        mock_sleep.assert_not_called()
+
+    def test_analyze_stream_emits_error_event_on_unexpected_exception(self):
+        advisor = get_advisor()
+
+        def failing_stream(_text: str, k: int = 3):
+            yield {"stage": "svm", "severity": "High"}
+            raise RuntimeError("unexpected mid-stream failure")
+
+        with (
+            patch.object(advisor, "analyze_stream", side_effect=failing_stream),
+            self.assertLogs("src.server", level="ERROR"),
+        ):
+            resp = self.client.post(
+                "/api/analyze/stream",
+                json={"text": "Flash flood warning near highway!", "k": 3},
+            )
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("text/event-stream", resp.headers.get("content-type", ""))
+        events = [
+            json.loads(line[len("data: "):])
+            for line in resp.text.splitlines()
+            if line.startswith("data: ")
+        ]
+        self.assertEqual([e["stage"] for e in events], ["svm", "error"])
+        self.assertEqual(
+            events[1],
+            {"stage": "error", "detail": "unexpected mid-stream failure"},
+        )
 
 
 if __name__ == "__main__":

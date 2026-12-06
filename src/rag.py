@@ -6,6 +6,7 @@ import logging
 import os
 from pathlib import Path
 import re
+import socket
 import threading
 import time
 from typing import TYPE_CHECKING, Any
@@ -26,6 +27,39 @@ if TYPE_CHECKING:
     from src.classifier import DisasterSeverityClassifier
 
 logger = logging.getLogger(__name__)
+
+_PLACEHOLDER_API_KEYS: frozenset[str] = frozenset({
+    "your_gemini_api_key_here",
+    "your_api_key_here",
+    "changeme",
+})
+_RATE_LIMIT_RE = re.compile(r"\b429\b")
+_NON_RETRYABLE_STATUS_RE = re.compile(r"\b(?:400|401|403)\b")
+_NOT_FOUND_RE = re.compile(r"\b404\b")
+_TIMEOUT_STATUS_RE = re.compile(r"\b504\b")
+_NON_RETRYABLE_MARKERS = (
+    "PERMISSION_DENIED",
+    "UNAUTHENTICATED",
+    "API_KEY_INVALID",
+    "API key not valid",
+    "INVALID_ARGUMENT",
+)
+_NETWORK_TIMEOUT_MARKERS = (
+    "ConnectError",
+    "TimeoutException",
+    "ConnectTimeout",
+    "ReadTimeout",
+    "DEADLINE_EXCEEDED",
+    "getaddrinfo failed",
+    "Errno 11001",
+    "WinError 10061",
+    "WinError 10060",
+    "WinError 10051",
+    "NameResolutionError",
+    "ConnectionRefusedError",
+    "Network is unreachable",
+    "Failed to resolve",
+)
 
 
 class DisasterAdvisor:
@@ -64,9 +98,9 @@ class DisasterAdvisor:
         api_key: str | None = None,
     ) -> None:
         load_env()
-        self.api_key = api_key or os.getenv("GEMINI_API_KEY")
+        self.api_key = self._normalize_api_key(api_key)
         self.index_dir = self._resolve_index_dir(index_dir)
-        self.model_name = model_name or get_default_gemini_model()
+        self.model_name = (model_name or "").strip() or get_default_gemini_model()
         self.embedding_model = embedding_model
 
         if classifier is None:
@@ -76,12 +110,23 @@ class DisasterAdvisor:
             self.classifier = classifier
 
         self._lock = threading.Lock()
+        self._index_load_lock = threading.Lock()
         self._embeddings = None
         self._vector_db = None
         self._faiss_loading = False
         self._faiss_error: str | None = None
         self._warmup_thread: threading.Thread | None = None
         self._llms: dict[str, Any] = {}
+
+    @staticmethod
+    def _normalize_api_key(api_key: str | None) -> str | None:
+        raw_key = os.getenv("GEMINI_API_KEY") if api_key is None else api_key
+        if raw_key is None:
+            return None
+        cleaned = str(raw_key).strip()
+        if not cleaned or cleaned.lower() in _PLACEHOLDER_API_KEYS:
+            return None
+        return cleaned
 
     @staticmethod
     def _resolve_index_dir(index_dir: str | Path) -> Path:
@@ -117,7 +162,8 @@ class DisasterAdvisor:
 
     def _load_index_worker(self) -> None:
         try:
-            self._load_index_sync()
+            with self._index_load_lock:
+                self._load_index_sync()
         finally:
             with self._lock:
                 self._faiss_loading = False
@@ -156,18 +202,20 @@ class DisasterAdvisor:
         """Synchronously ensure the FAISS index is loaded (waiting if warmup is in flight)."""
         if self._vector_db is not None:
             return True
-        if self._warmup_thread is not None and self._warmup_thread.is_alive():
-            self._warmup_thread.join()
+        warmup_thread = self._warmup_thread
+        if warmup_thread is not None and warmup_thread.is_alive():
+            warmup_thread.join()
             return self._vector_db is not None
-        with self._lock:
+        with self._index_load_lock:
             if self._vector_db is not None:
                 return True
-            self._faiss_loading = True
-        try:
-            return self._load_index_sync()
-        finally:
             with self._lock:
-                self._faiss_loading = False
+                self._faiss_loading = True
+            try:
+                return self._load_index_sync()
+            finally:
+                with self._lock:
+                    self._faiss_loading = False
 
     def _ensure_llm(self, model_name: str | None = None):
         if not self.api_key:
@@ -190,6 +238,28 @@ class DisasterAdvisor:
                 return llm, None
             except Exception as exc:
                 return None, f"{type(exc).__name__}: {exc}"
+
+    @staticmethod
+    def _inspect_exception_chain(exc: BaseException) -> tuple[bool, str]:
+        """Walk __cause__/__context__ chain safely and return (is_network_or_timeout, combined_text)."""
+        visited: set[int] = set()
+        stack: list[BaseException] = [exc]
+        parts: list[str] = []
+        is_network_or_timeout = False
+        while stack:
+            cur = stack.pop()
+            if id(cur) in visited:
+                continue
+            visited.add(id(cur))
+            if isinstance(cur, (ConnectionError, TimeoutError, socket.gaierror)):
+                is_network_or_timeout = True
+            msg = str(cur).strip()
+            parts.append(f"{type(cur).__name__}: {msg}" if msg else type(cur).__name__)
+            if cur.__context__ is not None and id(cur.__context__) not in visited:
+                stack.append(cur.__context__)
+            if cur.__cause__ is not None and id(cur.__cause__) not in visited:
+                stack.append(cur.__cause__)
+        return is_network_or_timeout, " | ".join(parts)
 
     def _ask_gemini(self, prompt: str, max_attempts: int = 3) -> tuple[str, bool, str | None]:
         candidate_models: list[str] = [self.model_name]
@@ -216,7 +286,8 @@ class DisasterAdvisor:
                         text = str(content)
                     return text, True, None
                 except Exception as exc:
-                    err_str = f"{type(exc).__name__}: {exc}"
+                    err_detail = str(exc).strip()
+                    err_str = f"{type(exc).__name__}: {err_detail}" if err_detail else type(exc).__name__
                     last_err = err_str
                     logger.warning(
                         "Gemini (%s) attempt %d/%d failed: %s",
@@ -225,19 +296,39 @@ class DisasterAdvisor:
                         max_attempts,
                         exc,
                     )
-                    if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
+                    is_net_exc, chain_text = self._inspect_exception_chain(exc)
+
+                    if _RATE_LIMIT_RE.search(chain_text) or "RESOURCE_EXHAUSTED" in chain_text:
                         return (
                             "",
                             False,
                             "429 RESOURCE_EXHAUSTED: เกินโควตาการเรียกใช้ Gemini API ชั่วคราว กรุณารอสักครู่แล้วลองใหม่อีกครั้ง",
                         )
-                    if ("NOT_FOUND" in err_str or "404" in err_str) and idx < len(candidate_models) - 1:
-                        logger.info(
-                            "Model %s returned 404/NOT_FOUND; falling back to %s",
-                            candidate,
-                            candidate_models[idx + 1],
-                        )
-                        break
+
+                    if (
+                        _NON_RETRYABLE_STATUS_RE.search(chain_text)
+                        or any(marker in chain_text for marker in _NON_RETRYABLE_MARKERS)
+                        or "api key not valid" in chain_text.lower()
+                    ):
+                        return "", False, err_str
+
+                    if _NOT_FOUND_RE.search(chain_text) or "NOT_FOUND" in chain_text:
+                        if idx < len(candidate_models) - 1:
+                            logger.info(
+                                "Model %s returned 404/NOT_FOUND; falling back to %s",
+                                candidate,
+                                candidate_models[idx + 1],
+                            )
+                            break
+                        return "", False, err_str
+
+                    if (
+                        is_net_exc
+                        or _TIMEOUT_STATUS_RE.search(chain_text)
+                        or any(marker in chain_text for marker in _NETWORK_TIMEOUT_MARKERS)
+                    ):
+                        return "", False, err_str
+
                     if attempt == max_attempts:
                         return "", False, err_str
                     time.sleep(2 ** attempt)
@@ -347,9 +438,15 @@ class DisasterAdvisor:
         if not manual_context:
             manual_context = "ไม่พบข้อความที่เกี่ยวข้องในคู่มือ"
 
+        safe_text = re.sub(
+            r"</?user_post>",
+            lambda m: m.group(0).replace("<", "&lt;").replace(">", "&gt;"),
+            text,
+            flags=re.IGNORECASE,
+        )
         prompt = self.PROMPT_TEMPLATE.format(
             severity=svm_severity,
-            news_text=text,
+            news_text=safe_text,
             manual_context=manual_context,
         )
         raw_advice, gemini_ok, gemini_error = self._ask_gemini(prompt)

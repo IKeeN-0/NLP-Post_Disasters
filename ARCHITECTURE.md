@@ -80,23 +80,23 @@ flowchart TB
 | `src/train.py` | CLI สำหรับฝึกสอน `FeatureUnion` + `LinearSVC` (`python -m src.train --train`), ประเมิน Dev/Test และบันทึก `.joblib` |
 | `src/classifier.py` | `DisasterSeverityClassifier` โหลด `.joblib`, คำนวณ `_softmax()`, และตรวจจับ OOV (`matched_features`, `low_confidence`) |
 | `src/index_builder.py` | CLI สร้างฐานข้อมูล FAISS (`python -m src.index_builder [--allow-partial]`), `repair_thai_pdf_text()`, `is_readable_text()`, `extract_pdf_with_gemini_ocr()` (ใช้ `get_default_gemini_model()` + `FALLBACK_GEMINI_MODELS` และป้องกันไม่ให้เขียนทับดัชนีเดิมเมื่อ OCR ล้มเหลว) |
-| `src/rag.py` | `DisasterAdvisor` รวม SVM + Lazy Background FAISS Warmup + Hybrid Gemini Semantic Verifier + `analyze_stream()` (SSE) |
+| `src/rag.py` | `DisasterAdvisor` รวม SVM + Lazy Background FAISS Warmup (`_index_load_lock`) + Hybrid Gemini Semantic Verifier (Fast-fail auth/network/timeout/429/final-404 + placeholder key normalization) + `analyze_stream()` (SSE) |
 | `src/benchmark_gpu.py` | CLI สำหรับรัน Colab/GPU Benchmark (`MiniLM + 18 FE + XGBoost GPU` และ `Fine-tuned xlm-roberta-base GPU BF16`) |
 | `src/eval_edge_cases.py` | CLI ประเมินชุดทดสอบ 20 Weird Thai Edge Cases (`python -m src.eval_edge_cases [--hybrid]`) -> `experiments/edge_case_results.json` |
 | `src/eval_rag.py` | CLI ประเมินคุณภาพการค้นคืน FAISS RAG (`Hit@3` และ `MRR` บน 12 คำถามมาตรฐาน) -> `experiments/rag_eval_results.json` |
 | `GPU_Model_Benchmark_Colab.ipynb` | Notebook พร้อมรันบน Google Colab (T4/L4/A100) เพื่อสร้างผลเปรียบเทียบ `experiments/gpu_benchmark_results.json` |
 | `requirements-gpu.txt` | รายการแพ็กเกจเสริมสำหรับ GPU Benchmark และ LightGBM (`torch`, `transformers`, `xgboost`, `lightgbm`, `accelerate`, `matplotlib`) |
 | `src/emergency_contacts.py` | `THAI_EMERGENCY_CONTACTS`, `get_emergency_contacts_list()`, `get_emergency_contacts()` (`1784`, `1669`, `191`, `199`) |
-| `src/server.py` | FastAPI app ให้บริการ `web/` และ Endpoints (`/api/health`, `/api/examples`, `/api/classify`, `/api/analyze`, `/api/analyze/stream`) พร้อม Pydantic Validation |
-| `app.py` | CLI Launcher (`uvicorn`) รองรับ `--host`, `--port`, `--no-browser`, `--reload` และเปิดเบราว์เซอร์อัตโนมัติ |
-| `web/index.html`, `styles.css`, `app.js` | Custom Web UI (Light/Dark mode, 3-stage SSE Stepper, `AbortController`, XSS-escaped Markdown, LocalStorage History) |
-| `tests/*.py` | ชุดทดสอบ Unit Tests (`test_preprocessing`: 5, `test_features`: 3, `test_classifier`: 6, `test_config_and_index`: 8, `test_emergency_contacts`: 3, `test_rag`: 4), API Tests (`test_api`: 12) และ Live Server SIT (`test_sit`: 8) — **รวม 49 tests จาก 8 ไฟล์** |
+| `src/server.py` | FastAPI app ให้บริการ `web/` และ Endpoints (`/api/health`, `/api/examples`, `/api/classify`, `/api/analyze`, `/api/analyze/stream` พร้อม SSE `error` guard) และ Pydantic Validation |
+| `app.py` | CLI Launcher (`uvicorn`) รองรับ Auto-venv Delegation (`.venv`/`venv` ผ่าน `find_spec`), Proxy-bypassed Localhost Health Probe, `--host`, `--port`, `--no-browser`, `--reload` และเปิดเบราว์เซอร์อัตโนมัติ |
+| `web/index.html`, `styles.css`, `app.js` | Custom Web UI (Light/Dark mode, 3-stage SSE Stepper, `AbortController`, SSE `error` handling, auto-expand `#docs-details` เมื่อ Gemini ล้มเหลว, XSS-escaped Markdown, LocalStorage History) |
+| `tests/*.py` | ชุดทดสอบ Unit Tests (`test_preprocessing`: 5, `test_features`: 3, `test_classifier`: 6, `test_config_and_index`: 8, `test_emergency_contacts`: 3, `test_rag`: 10), API Tests (`test_api`: 15) และ Live Server SIT (`test_sit`: 8) — **รวม 58 tests จาก 8 ไฟล์** |
 
 ---
 
 ## 3. Flow การทำงานแบบเจาะลึก (End-to-End Runtime Flow)
 
-เมื่อผู้ใช้พิมพ์ข้อความและกด **"วิเคราะห์เต็มรูปแบบ"** บนหน้าเว็บ ระบบทำงานแบบ **Real-Time 3-Stage SSE Streaming (`POST /api/analyze/stream`)** เพื่อให้ผู้ใช้เห็นระดับความรุนแรงและเบอร์ฉุกเฉินทันทีภายในไม่กี่มิลลิวินาที โดยไม่ต้องรอขั้นตอนค้นหาคู่มือและสรุปด้วย Gemini:
+เมื่อผู้ใช้พิมพ์ข้อความและกด **"วิเคราะห์"** บนหน้าเว็บ ระบบทำงานแบบ **Real-Time 3-Stage SSE Streaming (`POST /api/analyze/stream`)** เพื่อให้ผู้ใช้เห็นระดับความรุนแรงและเบอร์ฉุกเฉินทันทีภายในไม่กี่มิลลิวินาที โดยไม่ต้องรอขั้นตอนค้นหาคู่มือและสรุปด้วย Gemini:
 
 ```mermaid
 sequenceDiagram
@@ -125,17 +125,17 @@ sequenceDiagram
         G-->>F: "verified_severity, override_reason, advice (อัปเดตเบอร์ฉุกเฉินตาม verified_severity)"
     else "404 NOT_FOUND"
         F->>G: "Auto-fallback -> gemini-3.5-flash / gemini-2.5-flash"
-    else "Missing Key / Network Error"
-        F-->>F: "gemini_ok=False, gemini_error (คงผล SVM & เบอร์ฉุกเฉินเดิม)"
+    else "Missing/Placeholder Key / Auth / Network / Timeout / Exhausted 404"
+        F-->>F: "Fast-fail ทันที (ไม่ sleep): gemini_ok=False, gemini_error (คงผล SVM & เบอร์ฉุกเฉินเดิม)"
     end
-    F-->>B: "SSE Event -> stage: 'done' (แสดงผลสุดท้าย + override banner + latency_ms)"
+    F-->>B: "SSE Event -> stage: 'done' (แสดงผลสุดท้าย + override banner + กาง #docs-details อัตโนมัติหาก gemini_ok=False)"
 ```
 
 ### อธิบายการทำงานทีละขั้น ("ระบบคิดยังไง")
 1. **ตรวจสอบความถูกต้องของ Input:** `AnalyzeRequest` ใน `src/server.py` ตรวจว่า `text` ต้องไม่ว่างเปล่าและยาวไม่เกิน `MAX_TEXT_LENGTH = 5000` ตัวอักษร และ `k` ต้องอยู่ระหว่าง `1` ถึง `10`
 2. **Stage 1 — ประเมินความรุนแรงทันที + ตรวจจับ OOV (SVM):** ส่ง **raw post text** เข้าสู่ `best_vectorizer.joblib` (`FeatureUnion` `55,018` มิติ) โดยตรง — สาขา `word` (`20,000` มิติ) และ `subword` (`35,000` มิติ) จะเรียก `preprocessor=clean_text` ภายในโดยอัตโนมัติ ขณะที่สาขา `engineered` (`DisasterFeatureExtractor` + `MaxAbsScaler`, `18` ฟีเจอร์) ประมวลผลบนข้อความดิบ (raw text) เพื่อรักษาเครื่องหมาย `!`, `?`, ตัวพิมพ์ใหญ่ และ `#hashtag` -> ทำนายด้วย `best_svm_model.joblib` -> คำนวณ `probabilities` ด้วย Softmax พร้อมนับ `matched_features` (`word` + `subword`) และประเมิน `low_confidence` (`matched_total < 15` หรือ `matched_word == 0` หรือ `top_prob < 0.55`) -> หากผลเป็น `Critical` หรือ `High` จะดึงเบอร์ฉุกเฉินส่งกลับให้ UI ทันทีผ่าน SSE `stage: "svm"`
-3. **Stage 2 — ค้นหาคู่มือที่เกี่ยวข้อง (FAISS):** เรียก `ensure_index_loaded()` (รอหาก Background Warmup กำลังทำงานอยู่) แล้วทำ Similarity Search หา `k` ย่อหน้าที่ใกล้เคียงที่สุดจาก `faiss_disaster_index/` ส่งกลับผ่าน SSE `stage: "faiss"` (หากโหลดไม่สำเร็จ ระบบจะไม่ล่ม แต่จะแนบ `faiss_error` และดำเนินการต่อ)
-4. **Stage 3 — ตรวจสอบความหมายเชิงลึกและสรุปคำแนะนำภาษาไทย (Hybrid Gemini Semantic Verifier):** นำ `severity` เบื้องต้น, `news_text` และ `manual_context` ใส่ลงใน `PROMPT_TEMPLATE` เพื่อสั่งให้ Gemini คืนค่า JSON (`verified_severity`, `override_reason`, `advice`) ช่วยจับประโยคปฏิเสธ คำเปรียบเปรย ภัยพิบัติหายาก (OOV) และเกณฑ์ `Medium` พร้อมอัปเดต `emergency_contacts` ตาม `verified_severity` (หาก JSON parse ไม่ผ่านจะ Fallback เป็น Plain-text โดยไม่ Error) แล้วส่งผลลัพธ์สุดท้ายผ่าน SSE `stage: "done"`
+3. **Stage 2 — ค้นหาคู่มือที่เกี่ยวข้อง (FAISS):** เรียก `ensure_index_loaded()` (รอหาก Background Warmup กำลังทำงานอยู่ และใช้ `_index_load_lock` ป้องกันการโหลดซ้อนกันเมื่อเรียกพร้อมกันหลาย Request) แล้วทำ Similarity Search หา `k` ย่อหน้าที่ใกล้เคียงที่สุดจาก `faiss_disaster_index/` ส่งกลับผ่าน SSE `stage: "faiss"` (หากโหลดไม่สำเร็จ ระบบจะไม่ล่ม แต่จะแนบ `faiss_error` และดำเนินการต่อ)
+4. **Stage 3 — ตรวจสอบความหมายเชิงลึกและสรุปคำแนะนำภาษาไทย (Hybrid Gemini Semantic Verifier):** นำ `severity` เบื้องต้น, `news_text` (คัดกรอง `</?user_post>` แบบ case-insensitive เพื่อกัน tag breakout) และ `manual_context` ใส่ลงใน `PROMPT_TEMPLATE` เพื่อสั่งให้ Gemini คืนค่า JSON (`verified_severity`, `override_reason`, `advice`) ช่วยจับประโยคปฏิเสธ คำเปรียบเปรย ภัยพิบัติหายาก (OOV) และเกณฑ์ `Medium` พร้อมอัปเดต `emergency_contacts` ตาม `verified_severity` (หาก JSON parse ไม่ผ่านจะ Fallback เป็น Plain-text โดยไม่ Error; หากออฟไลน์/ไม่มีคีย์/ใช้ placeholder key/ถูกจำกัดสิทธิ์ 400/401/403/429 หรือ 404 ครบทุกโมเดลสำรอง จะ Fast-fail ทันทีโดยไม่ sleep) แล้วส่งผลลัพธ์สุดท้ายผ่าน SSE `stage: "done"` (และฝั่ง `web/app.js` จะเปิดกาง `#docs-details` ให้อัตโนมัติเมื่อ `gemini_ok === false` และมีเอกสารคู่มือที่ค้นคืนได้ ส่วนกรณีเกิด Exception ไม่คาดคิดกลางสตรีม `src/server.py` จะส่ง `stage: "error"` เพื่อแสดงปุ่มลองใหม่บน UI อย่างชัดเจน)
 
 ---
 
@@ -214,14 +214,14 @@ sequenceDiagram
 3. **Embedding & Vector Search:**
    - โมเดลแปลงเวกเตอร์: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (รองรับการจับคู่ความหมายข้ามภาษาทั้งไทยและอังกฤษ)
    - จัดเก็บใน `FAISS` (`faiss_disaster_index/`) และค้นคืน Top-`k` (`DEFAULT_TOP_K = 3`, ปรับได้ `1..10`) — ผลการประเมินเชิงปริมาณด้วย `src/eval_rag.py` (12 คำถาม 2 ภาษา, `k=3`, `experiments/rag_eval_results.json`) ได้ **`Hit@3 = 66.67%` (`0.6667`)** และ **`MRR = 0.5000`**
-   - **Lazy Background Warmup:** ใน `src/server.py` (lifespan) เรียก `advisor.warmup_async()` เพื่อโหลดโมเดล Embedding และ FAISS ใน Background Thread ทำให้เซิร์ฟเวอร์เปิดพร้อมรับ Request ได้ทันทีภายใน < 1 วินาที (สามารถข้ามได้ด้วย `DISABLE_FAISS_WARMUP=1` สำหรับการทดสอบ)
+   - **Lazy Background Warmup & Thread-Safe Single Load:** ใน `src/server.py` (lifespan) เรียก `advisor.warmup_async()` เพื่อโหลดโมเดล Embedding และ FAISS ใน Background Thread ทำให้เซิร์ฟเวอร์เปิดพร้อมรับ Request ได้ทันทีภายใน < 1 วินาที (สามารถข้ามได้ด้วย `DISABLE_FAISS_WARMUP=1` สำหรับการทดสอบ) และ `ensure_index_loaded()` ใช้ `self._index_load_lock` แยกต่างหากเพื่อป้องกันการโหลดดัชนีซ้ำซ้อนเมื่อมี Request เข้ามาพร้อมกัน
 
 ---
 
 ### Stage 3: Hybrid Semantic Severity Verifier, คำแนะนำ และความปลอดภัยเชิงกำหนด (`src/rag.py` & `src/emergency_contacts.py`)
 1. **Hybrid Gemini 3.5 Flash Lite Semantic Severity Verifier (`src/rag.py`):**
-   - ใช้ `ChatGoogleGenerativeAI` โดยตั้งค่าเริ่มต้น `get_default_gemini_model()` (`"gemini-3.5-flash-lite"`, ปรับเปลี่ยนได้ผ่าน `GEMINI_MODEL`) พร้อม `timeout=30`, **`max_retries=0`** บน Client (เพื่อให้ `_ask_gemini()` ควบคุม backoff เองไม่ซ้อน retry), Fast-fail บน `429`/`RESOURCE_EXHAUSTED`, และ **Thread-safe `self._llms` cache** ภายใต้ `self._lock` สำหรับ Automatic `404`/`NOT_FOUND` Fallback (`FALLBACK_GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash")`)
-   - **Prompt-Injection Isolation & Structured JSON (`PROMPT_TEMPLATE` + `_parse_gemini_json`):** ล้อมข้อความผู้ใช้ด้วย `<user_post>\n{news_text}\n</user_post>` พร้อมคำสั่งห้ามทำตามคำสั่งแฝงที่พยายามเปลี่ยน JSON/ระดับความรุนแรง และคืนค่า `verified_severity`, `override_reason`, `advice` ตามกติกาชัดเจน:
+   - ใช้ `ChatGoogleGenerativeAI` โดยตั้งค่าเริ่มต้น `get_default_gemini_model()` (`"gemini-3.5-flash-lite"`, ปรับเปลี่ยนได้ผ่าน `GEMINI_MODEL` พร้อม strip ช่องว่าง) และ normalize `GEMINI_API_KEY` (ให้ค่าว่างหรือ placeholder เช่น `your_gemini_api_key_here` เป็น `None` เพื่อไม่ให้ `/api/health` รายงานผิดพลาด) พร้อม `timeout=30`, **`max_retries=0`** บน Client (เพื่อให้ `_ask_gemini()` ควบคุม backoff เองไม่ซ้อน retry), **Fast-fail ทันทีโดยไม่ sleep** บน `429`/`RESOURCE_EXHAUSTED`, auth/bad-request (`400`/`401`/`403`/`PERMISSION_DENIED`/`API_KEY_INVALID`), network/DNS/timeout (`ConnectionError`, `TimeoutError`, `socket.gaierror`, `504`, `DEADLINE_EXCEEDED`), และ `404`/`NOT_FOUND` บนโมเดลสำรองตัวสุดท้าย รวมถึง **Thread-safe `self._llms` cache** ภายใต้ `self._lock` สำหรับ Automatic `404`/`NOT_FOUND` Fallback (`FALLBACK_GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash")`)
+   - **Prompt-Injection Isolation & Structured JSON (`PROMPT_TEMPLATE` + `_parse_gemini_json`):** ล้อมข้อความผู้ใช้ด้วย `<user_post>\n{news_text}\n</user_post>` (และแทนที่แท็ก `</?user_post>` ในข้อมูลผู้ใช้แบบ case-insensitive ก่อนจัดรูปแบบ prompt) พร้อมคำสั่งห้ามทำตามคำสั่งแฝงที่พยายามเปลี่ยน JSON/ระดับความรุนแรง และคืนค่า `verified_severity`, `override_reason`, `advice` ตามกติกาชัดเจน:
      - ประโยคปฏิเสธ / ข่าวลวง / แจ้งเตือนผิดพลาด → `Low`
      - คำเปรียบเปรย / สแลงที่ไม่ใช่ภัยพิบัติจริง → `Low`
      - ภัยพิบัติหายาก / OOV ที่คุกคามชีวิตโดยนัย → `Critical` หรือ `High`
@@ -238,7 +238,7 @@ sequenceDiagram
 
 ## 5. การทดสอบและประกันคุณภาพ (Testing Strategy — Unit, API, SIT & Eval)
 
-ระบบมีชุดทดสอบอัตโนมัติใน `tests/` **รวมทั้งหมด 49 tests จาก 8 ไฟล์ทดสอบ** (รันได้ทั้ง `python -m pytest -v tests` และ `python -W error -m unittest discover -s tests -v` หรือผ่าน `run.bat --test` / `.\run.ps1 -Test` ซึ่งรองรับการตรวจหา `.venv` -> `venv` fallback) รวมถึงสคริปต์ประเมินผลเชิงวิชาการใน `src/`:
+ระบบมีชุดทดสอบอัตโนมัติใน `tests/` **รวมทั้งหมด 58 tests จาก 8 ไฟล์ทดสอบ** (ตัวรันหลักคือ `.\run.bat --test`, `.\run.ps1 -Test` หรือ `python -W error -m unittest discover -s tests -v`; และสามารถรันด้วย `python -m pytest -v tests` เป็นทางเลือกหากติดตั้ง `pytest` เพิ่มเติม — ทั้งนี้ไม่ได้ติดตั้ง `pytest` ใน `venv\` โดยค่าเริ่มต้น) รวมถึงสคริปต์ประเมินผลเชิงวิชาการใน `src/`:
 
 | ไฟล์ทดสอบ | จำนวน | ขอบเขตการทดสอบ |
 | :--- | :---: | :--- |
@@ -247,6 +247,6 @@ sequenceDiagram
 | `tests/test_classifier.py` | 6 | ทดสอบการโหลด `.joblib` โดย **ต้องไม่มี Warning** (`scikit-learn==1.7.2`), ความถูกต้องของการทำนาย EN/TH, `probabilities`, การตรวจจับ OOV (`matched_features`, `low_confidence`), `FileNotFoundError`, `ValueError` และตรวจสอบ regression บน production `.joblib` (`_uses_raw_text_preprocessor() == True` + raw-text features `> 0`) |
 | `tests/test_config_and_index.py` | 8 | ทดสอบค่าคงที่ใน `src/config.py` (`DEFAULT_GEMINI_MODEL`, `get_default_gemini_model`, `FALLBACK_GEMINI_MODELS`, `MAX_TEXT_LENGTH`), `load_env()`, `resolve_embedding_model_path()`, `repair_thai_pdf_text()`, `is_readable_text()`, OCR model fallback และ `allow_partial=False` OCR-failure guard (ไม่เขียนทับ `output_dir`) |
 | `tests/test_emergency_contacts.py` | 3 | ทดสอบ `get_emergency_contacts()` และ `get_emergency_contacts_list()` ว่าคืนเบอร์ฉุกเฉิน 4 หมายเลขสำหรับ `Critical`/`High` และคืนค่าว่างสำหรับ `Medium`/`Low` |
-| `tests/test_rag.py` | 4 | ทดสอบ `_parse_gemini_json()`, `<user_post>` prompt isolation, thread-safe `404` fallback ผ่าน `self._llms` และ `429` fast-fail ด้วย `unittest.mock` |
-| `tests/test_api.py` | 12 | ทดสอบ FastAPI `TestClient` ทุก Endpoint (`/`, `/api/health`, `/api/examples`, `/api/classify`, `/api/analyze`, `/api/analyze/stream`) รวมถึง SSE degraded stream, Semantic Override, Plain-text Fallback และ Validation (`>5000` chars, `k` นอกช่วง `1..10`) |
+| `tests/test_rag.py` | 10 | ทดสอบ `_parse_gemini_json()`, `<user_post>` prompt isolation & case-insensitive tag neutralization, thread-safe `404` fallback ผ่าน `self._llms`, `429` fast-fail, fast-fail บน auth/bad-request (`400`/`401`/`403`/`API_KEY_INVALID`), final-`404` exhaustion, network/DNS/timeout errors, placeholder/`api_key=""` normalization และ concurrent `ensure_index_loaded()` |
+| `tests/test_api.py` | 15 | ทดสอบ FastAPI `TestClient` ทุก Endpoint (`/`, `/api/health`, `/api/examples`, `/api/classify`, `/api/analyze`, `/api/analyze/stream`) รวมถึง SSE degraded stream, Semantic Override, Plain-text Fallback, Validation (`>5000` chars, `k` นอกช่วง `1..10`), placeholder/empty key `/api/health`, offline/missing-key SSE fallback และ SSE `stage: "error"` event |
 | `tests/test_sit.py` | 8 | **System Integration Tests (SIT-01 ถึง SIT-08):** เปิด Live Server จริงด้วย `app.py` ผ่าน Subprocess เพื่อทดสอบ Readiness, Static Assets, Bilingual HTTP Classification, Validation, Examples Sweep, Graceful Degradation, SSE Streaming Events (`svm` -> `faiss` -> `done`) และ Concurrent Requests (8 Threads พร้อมกัน) |

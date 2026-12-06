@@ -28,7 +28,7 @@ DEFAULT_PORT: int = 8000
 
 def get_default_gemini_model() -> str:
     """Return GEMINI_MODEL from environment dynamically, falling back to DEFAULT_GEMINI_MODEL."""
-    return os.getenv("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL
+    return (os.getenv("GEMINI_MODEL") or "").strip() or DEFAULT_GEMINI_MODEL
 
 
 def resolve_embedding_model_path(model_name: str = DEFAULT_EMBEDDING_MODEL) -> str:

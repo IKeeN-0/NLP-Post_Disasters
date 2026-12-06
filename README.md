@@ -69,14 +69,14 @@ NLP-Post_Disasters/
 │   ├── index.html
 │   ├── styles.css
 │   └── app.js
-├── tests/                                      # ชุดทดสอบ Unit & System Integration Tests (49 tests จาก 8 ไฟล์)
+├── tests/                                      # ชุดทดสอบ Unit & System Integration Tests (58 tests จาก 8 ไฟล์)
 │   ├── test_preprocessing.py                   # 5 tests
 │   ├── test_features.py                        # 3 tests
 │   ├── test_classifier.py                      # 6 tests
 │   ├── test_config_and_index.py                # 8 tests
 │   ├── test_emergency_contacts.py              # 3 tests
-│   ├── test_rag.py                             # 4 tests
-│   ├── test_api.py                             # 12 tests
+│   ├── test_rag.py                             # 10 tests
+│   ├── test_api.py                             # 15 tests
 │   └── test_sit.py                             # 8 tests (End-to-End SIT-01..SIT-08 บน Live Server)
 ├── experiments/                                # ผลลัพธ์การประเมินผลเชิงปริมาณ (Reproducible JSON Artifacts)
 │   ├── svm_evaluation.json                     # Dev/Test Accuracy, Macro-F1 และ Confusion Matrices ของ SVM
@@ -98,7 +98,7 @@ NLP-Post_Disasters/
 ├── faiss_disaster_index/                       # ฐานข้อมูลเวกเตอร์ FAISS ที่สร้างจากคู่มือ PDF
 │   ├── index.faiss
 │   └── index.pkl
-├── app.py                                      # CLI entrypoint สำหรับเปิดใช้งาน FastAPI + Web UI
+├── app.py                                      # CLI entrypoint สำหรับเปิดใช้งาน FastAPI + Web UI (รองรับ auto-venv delegation)
 ├── run.bat                                     # สคริปต์เปิดใช้งาน 1-Click สำหรับ Windows CMD
 ├── run.ps1                                     # สคริปต์เปิดใช้งาน 1-Click สำหรับ PowerShell
 ├── explore_dataset.ipynb                       # Notebook สำหรับสำรวจชุดข้อมูล CrisisBench เบื้องต้น
@@ -110,7 +110,7 @@ NLP-Post_Disasters/
 ├── .env                                        # ไฟล์เก็บตัวแปรสภาพแวดล้อม (GEMINI_API_KEY) *ไม่ถูกส่งขึ้น Git*
 ├── .gitattributes
 ├── .gitignore
-├── requirements.txt                            # รายการไลบรารีและแพ็กเกจที่จำเป็น (pinned versions)
+├── requirements.txt                            # รายการไลบรารีและแพ็กเกจที่จำเป็น (pinned & version-bounded dependencies)
 ├── requirements-gpu.txt                        # แพ็กเกจเสริมสำหรับรัน GPU Benchmark (torch, transformers, xgboost, lightgbm)
 ├── ARCHITECTURE.md                             # เอกสารเจาะลึกสถาปัตยกรรมและโมเดล (Markdown)
 ├── ARCHITECTURE.html                           # เอกสารเจาะลึกสถาปัตยกรรมสำหรับนำเสนอ (Standalone HTML + SVG)
@@ -174,18 +174,20 @@ NLP-Post_Disasters/
 ## 🚀 วิธีการติดตั้งและใช้งาน
 
 ### 1. สร้าง Virtual Environment และติดตั้งแพ็กเกจ
+*(หมายเหตุ: `run.bat`, `run.ps1` และ `app.py` รองรับการตรวจหา `.venv\` หรือ `venv\` ให้อัตโนมัติ โดยโปรเจกต์นี้ใช้ `venv\` ในเครื่องพัฒนา)*
 ```bash
-python -m venv .venv
+python -m venv venv
+# หรือ python -m venv .venv
 ```
 
 เปิดใช้งาน Virtual Environment:
 - **Windows (PowerShell):**
   ```powershell
-  .venv\Scripts\Activate.ps1
+  venv\Scripts\Activate.ps1
   ```
 - **macOS / Linux:**
   ```bash
-  source .venv/bin/activate
+  source venv/bin/activate
   ```
 
 ติดตั้งไลบรารีทั้งหมดจาก `requirements.txt`:
@@ -211,7 +213,7 @@ GEMINI_API_KEY=your_gemini_api_key_here
 *(หากรันบน Google Colab สามารถตั้งค่าผ่าน **Colab Secrets** โดยใช้ชื่อ `GEMINI_API_KEY`)*
 
 ### 3. เปิดใช้งานเว็บแอป (FastAPI + Custom Web UI)
-สามารถเปิดใช้งานแบบ 1-Click หรือผ่าน CLI (สคริปต์จะตรวจหา `.venv` แล้ว Fallback ไปยัง `venv` หรือ system `python` ให้อัตโนมัติ และเปิดเบราว์เซอร์ให้เมื่อเซิร์ฟเวอร์พร้อม):
+สามารถเปิดใช้งานแบบ 1-Click หรือผ่าน CLI (ทั้ง `run.bat`, `run.ps1` และ `app.py` จะตรวจหา `.venv` แล้ว Fallback ไปยัง `venv` หรือ system `python` ให้อัตโนมัติ — แม้เรียก `python app.py` จาก Global Python ก็จะส่งต่อให้ `.venv\`/`venv\` อัตโนมัติ พร้อมตรวจสอบ `/api/health` แบบไม่ผ่าน Proxy ก่อนเปิดเบราว์เซอร์):
 - **Windows (Command Prompt / Double-click):**
   ```bat
   run.bat
@@ -228,19 +230,19 @@ GEMINI_API_KEY=your_gemini_api_key_here
 
 **API Endpoints หลัก:**
 - `GET /` — หน้าเว็บ Custom Web UI (`web/index.html`)
-- `GET /api/health` — ตรวจสอบสถานะความพร้อมของ `SVM`, `FAISS`, และ `Gemini`
+- `GET /api/health` — ตรวจสอบสถานะความพร้อมของ `SVM`, `FAISS`, และ `Gemini` (ถือว่า `gemini_configured: false` หากไม่ได้ตั้งค่าหรือใช้ค่า placeholder)
 - `GET /api/examples` — ดึงตัวอย่างข้อความทดสอบภาษาไทยและอังกฤษ
 - `POST /api/classify` — ประเมินระดับความรุนแรงทันทีด้วย SVM + คืนค่าความน่าจะเป็น, `matched_features`, `low_confidence` และเบอร์โทรฉุกเฉิน
 - `POST /api/analyze` — วิเคราะห์เต็มรูปแบบ (SVM + FAISS RAG + Gemini Semantic Verifier + เบอร์โทรฉุกเฉิน)
-- `POST /api/analyze/stream` — สตรีมผลลัพธ์แบบ Real-time 3 ขั้นตอน (`svm` → `faiss` → `done`) ผ่าน Server-Sent Events (SSE)
+- `POST /api/analyze/stream` — สตรีมผลลัพธ์แบบ Real-time 3 ขั้นตอน (`svm` → `faiss` → `done`, และส่ง `error` event หากเกิดข้อผิดพลาดกลางสตรีม) ผ่าน Server-Sent Events (SSE) โดยจะ Fast-fail ทันทีหากออฟไลน์/ไม่มีคีย์/ถูกจำกัดสิทธิ์ และกางเอกสารคู่มืออ้างอิง (`#docs-details`) ให้อัตโนมัติเมื่อ Gemini ไม่พร้อมใช้งาน
 
 ### 4. รัน Unit Tests และ System Integration Tests (SIT)
-ตรวจสอบความถูกต้องของโมดูลทั้งหมด **49 tests จาก 8 ไฟล์ทดสอบ** (ครอบคลุม `test_preprocessing.py`, `test_features.py`, `test_classifier.py`, `test_config_and_index.py`, `test_emergency_contacts.py`, `test_rag.py`, `test_api.py` และ `test_sit.py` สำหรับ `SIT-01`–`SIT-08`):
+ตรวจสอบความถูกต้องของโมดูลทั้งหมด **58 tests จาก 8 ไฟล์ทดสอบ** (ครอบคลุม `test_preprocessing.py`: 5, `test_features.py`: 3, `test_classifier.py`: 6, `test_config_and_index.py`: 8, `test_emergency_contacts.py`: 3, `test_rag.py`: 10, `test_api.py`: 15 และ `test_sit.py`: 8 สำหรับ `SIT-01`–`SIT-08`):
 ```bash
-# รันชุดทดสอบทั้งหมดด้วย unittest (strict warning mode)
+# รันชุดทดสอบทั้งหมดด้วย unittest (strict warning mode — ตัวรันหลักใน venv\)
 python -W error -m unittest discover -s tests -v
 
-# หรือรันด้วย pytest (หากติดตั้ง pytest)
+# หรือรันด้วย pytest (ทางเลือก — หากติดตั้ง pytest; ไม่ได้ติดตั้งใน venv\ โดยค่าเริ่มต้น)
 python -m pytest -v tests
 
 # หรือรันเฉพาะ System Integration Tests (SIT)

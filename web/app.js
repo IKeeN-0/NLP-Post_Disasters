@@ -768,12 +768,14 @@
       if (dataParts.length === 0) return;
       const payloadStr = dataParts.join("\n").trim();
       if (!payloadStr) return;
+      let parsed;
       try {
-        const parsed = JSON.parse(payloadStr);
-        onEvent(parsed);
+        parsed = JSON.parse(payloadStr);
       } catch {
         // Ignore malformed chunk
+        return;
       }
+      onEvent(parsed);
     }
 
     try {
@@ -962,11 +964,21 @@
           }
 
           renderAdviceBlock(assembled);
+          if (
+            !assembled.gemini_ok &&
+            Array.isArray(assembled.retrieved_docs) &&
+            assembled.retrieved_docs.length > 0 &&
+            dom["docs-details"]
+          ) {
+            dom["docs-details"].open = true;
+          }
 
           state.currentResult = assembled;
           state.currentMode = "analyze";
           addHistoryItem(rawText, "analyze", assembled);
           pollHealth(false);
+        } else if (evt.stage === "error") {
+          throw new Error(evt.detail || "เกิดข้อผิดพลาดระหว่างประมวลผล");
         }
       },
       isCancelled
@@ -1103,6 +1115,14 @@
     if (isAnalyze) {
       renderAdviceBlock(data);
       renderManualDocs(data.retrieved_docs);
+      if (
+        data.gemini_ok === false &&
+        Array.isArray(data.retrieved_docs) &&
+        data.retrieved_docs.length > 0 &&
+        dom["docs-details"]
+      ) {
+        dom["docs-details"].open = true;
+      }
     } else {
       if (dom["advice-section"]) dom["advice-section"].classList.add("hidden");
       if (dom["docs-details"]) dom["docs-details"].classList.add("hidden");

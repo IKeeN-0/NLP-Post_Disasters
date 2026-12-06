@@ -1,4 +1,4 @@
-"""GPU Benchmark Experiment on NVIDIA RTX 4060 Ti: MiniLM+FE+XGBoost vs Fine-tuned XLM-RoBERTa."""
+"""GPU Benchmark Experiment on Colab/CUDA GPU: MiniLM+FE+XGBoost vs Fine-tuned XLM-RoBERTa."""
 
 import argparse
 import json
@@ -344,7 +344,7 @@ def run_xlmr_experiment(
 
 def main() -> None:
     configure_logging()
-    parser = argparse.ArgumentParser(description="Run RTX 4060 Ti GPU benchmark experiments.")
+    parser = argparse.ArgumentParser(description="Run Colab/CUDA GPU benchmark experiments.")
     parser.add_argument(
         "--output",
         type=Path,

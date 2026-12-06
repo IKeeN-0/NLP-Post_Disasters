@@ -2,6 +2,7 @@
 
 from contextlib import asynccontextmanager
 import json
+import logging
 import os
 import time
 from fastapi import FastAPI, HTTPException
@@ -12,6 +13,8 @@ from pydantic import BaseModel, Field, field_validator
 from src.config import DEFAULT_TOP_K, MAX_TEXT_LENGTH, WEB_DIR
 from src.emergency_contacts import get_emergency_contacts_list
 from src.rag import DisasterAdvisor
+
+logger = logging.getLogger(__name__)
 
 EXAMPLES: list[dict[str, str]] = [
     {
@@ -198,8 +201,12 @@ def analyze_stream(req: AnalyzeRequest):
     advisor = get_advisor()
 
     def event_generator():
-        for event in advisor.analyze_stream(req.text, k=req.k):
-            yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+        try:
+            for event in advisor.analyze_stream(req.text, k=req.k):
+                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+        except Exception as exc:
+            logger.exception("Unhandled error during analyze_stream")
+            yield f"data: {json.dumps({'stage': 'error', 'detail': str(exc)}, ensure_ascii=False)}\n\n"
 
     return StreamingResponse(
         event_generator(),
