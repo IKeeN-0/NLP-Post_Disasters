@@ -826,7 +826,50 @@
       <section id="sec-selection" class="card doc-section">
         <h2 class="sec-heading"><span class="sec-num">02</span>ภาพรวม Baseline, เปรียบเทียบทุกโมเดลที่ทดลอง และเหตุผลในการเลือกใช้จริง (Model Selection &amp; Rationale)</h2>
 
-        <h3 class="sub-heading">2.1 Baseline คืออะไร? และ Baseline ของโปรเจกต์นี้คือตัวไหน</h3>
+        <h3 class="sub-heading">2.1 ระบบจริงใช้โมเดลอะไรบ้าง? (เข้าใจง่ายใน 10 วินาที — ใช้จริง 3 ตัว ทำงานเหมือนทีม 3 คน)</h3>
+        <p>
+          ในระบบที่เปิดใช้งานจริง (Production) ไม่ได้ใช้โมเดลทั้งหมดที่ทดลองในรายงานนี้ แต่คัดเลือกมาเฉพาะ <strong>3 โมเดลที่ทำงานประสานกันเหมือนทีมฉุกเฉิน 3 คน</strong>
+          ส่วนโมเดลอื่นอย่าง <code>XLM-RoBERTa</code>, <code>XGBoost</code>, <code>LightGBM</code>, <code>Random Forest</code> และ <code>Logistic Regression</code> เป็นเพียงโมเดลที่<strong>ทดลองเทียบเพื่อพิสูจน์ผลเท่านั้น (ไม่ได้รันในระบบจริง)</strong>:
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>บทบาท (เปรียบเหมือนทีม 3 คน)</th>
+                <th>โมเดลที่ใช้งานจริง</th>
+                <th>ทำหน้าที่อะไร (ภาษาคน)</th>
+                <th>ผลลัพธ์จริง</th>
+                <th>สถานะ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="row-highlight">
+                <td><strong>1. พยาบาลคัดกรองหน้าห้องฉุกเฉิน</strong><br /><span class="badge badge-critical">Stage 1 · Triage</span></td>
+                <td><strong>SVM</strong> (<code>Calibrated FE + LinearSVC</code> · <code>55,018</code> ฟีเจอร์)</td>
+                <td>อ่านโพสต์แล้วแยกความเร่งด่วน 4 ระดับ (<code>Critical</code> / <code>High</code> / <code>Medium</code> / <code>Low</code>) ทันทีภายในเสี้ยววินาที รันบนคอมพิวเตอร์ทั่วไปได้โดยไม่ต้องมีการ์ดจอ</td>
+                <td>เร็ว <code>~2 ms</code> บน CPU · แม่นยำ <code>85.97%</code> · <code>ECE 0.0343</code></td>
+                <td><span class="badge badge-pass">✅ ใช้งานจริง</span></td>
+              </tr>
+              <tr class="row-highlight">
+                <td><strong>2. บรรณารักษ์ค้นคู่มือ</strong><br /><span class="badge badge-medium">Stage 2 · Hybrid RAG</span></td>
+                <td><strong>MiniLM + FAISS + BM25</strong> (<code>paraphrase-multilingual-MiniLM-L12-v2</code> + <code>716</code> chunks + RRF + <code>1.6x</code> Boost + optional <code>BAAI/bge-reranker-v2-m3</code>)</td>
+                <td>ค้นหาหน้าคู่มือเอาตัวรอดภัยพิบัติไทย-อังกฤษที่ตรงกับเหตุการณ์จริง (น้ำท่วม ไฟไหม้ แผ่นดินไหว) เพื่อให้คำแนะนำอ้างอิงเอกสารได้ ไม่แต่งเรื่องเอง</td>
+                <td>ค้นตรงเป้า <code>Hit@3 91.7%</code> (<code>91.67%</code>) · <code>MRR 0.9167</code></td>
+                <td><span class="badge badge-pass">✅ ใช้งานจริง</span></td>
+              </tr>
+              <tr class="row-highlight">
+                <td><strong>3. ผู้เชี่ยวชาญตรวจซ้ำและสรุปให้ฟัง</strong><br /><span class="badge badge-low">Stage 3 · Advisory</span></td>
+                <td><strong>Google Gemini 3.5 Flash Lite</strong> + Fallback Chain + สายด่วนอัตโนมัติ (<code>1784</code> / <code>1669</code> / <code>191</code> / <code>199</code>)</td>
+                <td>ช่วยตรวจซ้ำประโยคภาษาไทยที่ซับซ้อน (คำเปรียบเปรย ประโยคปฏิเสธ หรือเหตุการณ์แปลกใหม่) แล้วสรุปวิธีเอาตัวรอดเป็นข้อ ๆ พร้อมเบอร์โทรฉุกเฉิน</td>
+                <td>Edge Cases ภาษาไทย <code>90%</code> (<code>18/20</code>) · มี Fallback แม้ API ล่ม</td>
+                <td><span class="badge badge-pass">✅ ใช้งานจริง</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="sub-heading">2.2 Baseline คืออะไร? และ Baseline ของโปรเจกต์นี้คือตัวไหน</h3>
         <div class="callout">
           <div class="callout-title">ความหมายของ Baseline (ไม้บรรทัดอ้างอิงมาตรฐาน)</div>
           <div>
@@ -865,127 +908,93 @@
           </table>
         </div>
 
-        <h3 class="sub-heading">2.2 ตารางเปรียบเทียบโมเดล Classification ที่ทดลองทั้งหมด (7 เวอร์ชัน / 6 ตระกูล)</h3>
-        <p>สรุปผลการทดลองทุกตระกูลตั้งแต่ Classical ML บน CPU, GPU GBDT และ Transformer ขนาดใหญ่ ไปจนถึงสถาปัตยกรรม Hybrid ที่ใช้งานจริง:</p>
+        <h3 class="sub-heading">2.3 ตารางเปรียบเทียบโมเดล Classification ที่ทดลองทั้งหมด (7 เวอร์ชัน / 6 ตระกูล)</h3>
+        <p>แยกให้เห็นชัดเจนระหว่างโมเดลที่<strong>ใช้งานจริงในระบบ</strong>, <strong>ตัวตั้งต้น (Baseline)</strong> และโมเดลที่<strong>ทดลองเทียบเท่านั้น (ไม่ได้เลือกใช้จริง)</strong>:</p>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
+                <th>สถานะ</th>
                 <th>โมเดลที่ทดลอง (7 เวอร์ชัน / 6 ตระกูล)</th>
                 <th>ชุดประเมิน</th>
                 <th class="num">Accuracy</th>
                 <th class="num">Macro-F1</th>
                 <th class="num">20 Thai Edge</th>
-                <th>ความเร็ว / ขนาด / หมายเหตุ</th>
-                <th>สถานะ</th>
+                <th>สรุปสั้น ๆ (ภาษาคน)</th>
               </tr>
             </thead>
             <tbody>
               <tr>
+                <td><span class="badge badge-medium">🧪 ทดลองเทียบ (ไม่เลือก)</span></td>
                 <td><strong>Logistic Regression</strong> (Word+Subword 15k)</td>
                 <td>Dev (17,912)</td>
                 <td class="num">83.89%</td>
                 <td class="num">0.7507</td>
                 <td class="num">—</td>
-                <td>CPU Classical Sweep · ช้ากว่าและแม่นยำน้อยกว่า SVM</td>
-                <td><span class="badge badge-medium">ทดลองเทียบ</span></td>
+                <td>แม่นยำน้อยกว่าและช้ากว่า SVM บนข้อมูลข้อความจำนวนมาก จึงไม่ได้เลือกใช้จริง</td>
               </tr>
               <tr>
+                <td><span class="badge badge-medium">🧪 ทดลองเทียบ (ไม่เลือก)</span></td>
                 <td><strong>Random Forest</strong> (Subword 15k)</td>
                 <td>Dev (17,912)</td>
                 <td class="num">77.09%</td>
                 <td class="num">0.6635</td>
                 <td class="num">—</td>
-                <td>CPU Classical Sweep · ไม่เหมาะกับ High-Dim Sparse</td>
-                <td><span class="badge badge-medium">ทดลองเทียบ</span></td>
+                <td>ไม่เหมาะกับข้อมูลข้อความหลายหมื่นมิติ ความแม่นยำต่ำสุดในกลุ่ม จึงตัดออก</td>
               </tr>
               <tr>
+                <td><span class="badge badge-medium">🧪 ทดลองเทียบ (ไม่เลือก)</span></td>
                 <td><strong>LightGBM</strong> (55k Sparse CPU)</td>
                 <td>Dev (CPU)</td>
                 <td class="num">Timeout</td>
                 <td class="num">Timeout</td>
                 <td class="num">—</td>
-                <td>เกินเวลา <code>&gt;2.5m</code> บน 55k sparse matrix บน CPU</td>
-                <td><span class="badge badge-fail">ไม่ผ่านเวลา</span></td>
+                <td>ฝึกบน CPU ช้าเกินเวลาที่กำหนด (<code>&gt;2.5m</code>) กับข้อมูลข้อความ 55k มิติ จึงตัดออก</td>
               </tr>
               <tr>
+                <td><span class="badge badge-high">📏 Baseline (ตัวตั้งต้น)</span></td>
                 <td><strong>Baseline LinearSVC (45k)</strong></td>
                 <td>Test (34,730)</td>
                 <td class="num">84.40%</td>
                 <td class="num">0.7479</td>
                 <td class="num">8/20 (40%)</td>
-                <td>Word 15k + Subword 30k · ไม่มี FE / Calibration / Aug</td>
-                <td><span class="badge badge-high">Baseline</span></td>
+                <td>โมเดลตั้งต้นก่อนปรับปรุง ใช้เป็นไม้บรรทัดวัดว่าเวอร์ชันใหม่พัฒนาขึ้นจริงไหม</td>
               </tr>
               <tr class="row-highlight">
+                <td><span class="badge badge-pass">✅ ใช้งานจริง</span></td>
                 <td><strong>Calibrated FE + LinearSVC</strong> (<code>55,018</code> dims + 18 FE + Thai Aug)</td>
                 <td>Test (34,730)</td>
                 <td class="num">85.97%</td>
                 <td class="num">0.7561</td>
                 <td class="num">10/20 (50%)</td>
-                <td><code>ECE 0.0343</code> · <code>~2 ms</code> บน CPU · <code>~7.5 MB</code></td>
-                <td><span class="badge badge-pass">Stage 1 หลัก</span></td>
+                <td><strong>ตัวคัดกรองหลัก (Stage 1):</strong> เร็ว <code>~2 ms</code> บน CPU ไฟล์เล็ก <code>~7.5 MB</code> คาลิเบรตความมั่นใจแม่น (<code>ECE 0.0343</code>)</td>
               </tr>
               <tr>
+                <td><span class="badge badge-medium">🧪 ทดลองเทียบ (ไม่เลือก)</span></td>
                 <td><strong>MiniLM-L12-v2 + 18 FE + XGBoost</strong> (Tesla T4 GPU)</td>
                 <td>Test (34,730)</td>
                 <td class="num">86.27%</td>
                 <td class="num">0.7801</td>
                 <td class="num">7/20 (35%)</td>
-                <td><code>24.81 ms</code> GPU · ฝึก <code>129.33 s</code> · แพ้ Edge ภาษาไทย</td>
-                <td><span class="badge badge-medium">GPU Bench</span></td>
+                <td>แม่นยำรวมสูงเล็กน้อย แต่ต้องพึ่งการ์ดจอ (<code>24.81 ms</code>) และแพ้เคสภาษาไทยยาก จึงทดลองเทียบเท่านั้น</td>
               </tr>
               <tr>
+                <td><span class="badge badge-medium">🧪 ทดลองเทียบ (ไม่เลือก)</span></td>
                 <td><strong>Fine-tuned <code>xlm-roberta-base</code></strong> (Tesla T4, 278M)</td>
                 <td>Test (34,730)</td>
                 <td class="num">84.47%</td>
                 <td class="num">0.7865</td>
                 <td class="num">7/20 (35%)</td>
-                <td><code>17.88 ms</code> GPU · ฝึก <code>77.6 m</code> · ไฟล์ <code>~1.1 GB</code></td>
-                <td><span class="badge badge-medium">GPU Bench</span></td>
+                <td>โมเดลใหญ่ <code>~1.1 GB</code> ฝึก <code>77.6 m</code> บนการ์ดจอ (<code>17.88 ms</code>) แต่ยังแพ้ภาษาไทยยาก (35%) จึงไม่ได้ใช้จริง</td>
               </tr>
               <tr class="row-highlight">
+                <td><span class="badge badge-pass">✅ ใช้งานจริง</span></td>
                 <td><strong>Hybrid Production</strong> (Calibrated FE+SVM + OOV + Gemini 3.5 Flash Lite)</td>
                 <td>Test + Edge</td>
                 <td class="num">85.97%+</td>
                 <td class="num">0.7561+</td>
                 <td class="num"><strong>18/20 (90%)</strong></td>
-                <td>เร็ว ~2 ms กรณีชัดเจน + ตรวจสอบบริบทซับซ้อนอัตโนมัติ</td>
-                <td><span class="badge badge-pass">ใช้งานจริง</span></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h3 class="sub-heading">2.3 ตารางสรุป 3 โมเดลที่ทำงานร่วมกันในระบบจริง (3-Stage Production Architecture)</h3>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>ขั้นตอน (Stage)</th>
-                <th>โมเดลและองค์ประกอบที่ใช้จริง</th>
-                <th>หน้าที่หลักใน Pipeline</th>
-                <th>ตัวชี้วัดจริงใน Production</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><span class="badge badge-critical">Stage 1</span><br /><strong>Severity Triage</strong></td>
-                <td><code>CalibratedClassifierCV(LinearSVC)</code> + <code>55,018</code> features (Word 20k + Subword 35k + 18 FE)</td>
-                <td>คัดกรองระดับความรุนแรง 4 ระดับ (<code>Critical</code>/<code>High</code>/<code>Medium</code>/<code>Low</code>) พร้อมความน่าจะเป็นที่ผ่าน Platt Scaling และสัญญาณ OOV/Uncertainty</td>
-                <td><code>~2 ms</code> บน CPU · Acc <code>85.97%</code> · <code>ECE 0.0343</code></td>
-              </tr>
-              <tr>
-                <td><span class="badge badge-medium">Stage 2</span><br /><strong>Hybrid RAG</strong></td>
-                <td><code>paraphrase-multilingual-MiniLM-L12-v2</code> + FAISS (<code>716</code> chunks) + BM25 RRF + <code>1.6x</code> Metadata Boost + optional <code>BAAI/bge-reranker-v2-m3</code></td>
-                <td>ค้นคืนเนื้อหาคู่มือเอาตัวรอดและมาตรฐานรับมือภัยพิบัติภาษาไทย-อังกฤษที่ตรงประเภทเหตุการณ์</td>
-                <td><code>Hit@3 = 91.67%</code> · <code>MRR = 0.9167</code> · <code>0</code> อักขระเสีย</td>
-              </tr>
-              <tr class="row-highlight">
-                <td><span class="badge badge-low">Stage 3</span><br /><strong>LLM Advisory</strong></td>
-                <td><code>Google Gemini 3.5 Flash Lite</code> + Fallback Chain + Deterministic Hotlines (<code>1784</code> / <code>1669</code> / <code>191</code> / <code>199</code>)</td>
-                <td>ตรวจสอบเคสกำกวม/ปฏิเสธ/อุปมา (Semantic Override) และสังเคราะห์คำแนะนำปฏิบัติการแบบอ้างอิงคู่มือพร้อมสายด่วนฉุกเฉิน</td>
-                <td>20 Thai Edge <code>18/20 (90%)</code> · ทำงานต่อได้แม้ API ล่ม</td>
+                <td><strong>ระบบจริงที่ส่งมอบ:</strong> คัดกรองเร็ว <code>~2 ms</code> + ส่งเคสกำกวมให้ Gemini ตรวจซ้ำ จนเข้าใจภาษาไทยยากได้ <code>90%</code></td>
               </tr>
             </tbody>
           </table>
