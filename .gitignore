@@ -45,3 +45,8 @@ Desktop.ini
 # *.h5
 # *.pt
 # *.pth
+
+# Gradio runtime files (share-link certificate, flagged data)
+.gradio/
+flagged/
+logs/
