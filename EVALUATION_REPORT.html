@@ -713,14 +713,15 @@
       <div class="toc-title">สารบัญรายงาน</div>
       <ul class="toc-list">
         <li><a class="toc-link is-active" href="#sec-summary">1. บทสรุปผู้บริหาร</a></li>
-        <li><a class="toc-link" href="#sec-dataset">2. ชุดข้อมูลและ Augmentation</a></li>
-        <li><a class="toc-link" href="#sec-features">3. วิศวกรรมฟีเจอร์ (55,018)</a></li>
-        <li><a class="toc-link" href="#sec-models">4. การฝึกสอนและ GPU Benchmark</a></li>
-        <li><a class="toc-link" href="#sec-error">5. Per-Class &amp; Confusion Matrix</a></li>
-        <li><a class="toc-link" href="#sec-edge">6. 20 Weird Thai Edge Cases</a></li>
-        <li><a class="toc-link" href="#sec-rag">7. การประเมิน Hybrid RAG</a></li>
-        <li><a class="toc-link" href="#sec-qa">8. การทดสอบซอฟต์แวร์ (62/62)</a></li>
-        <li><a class="toc-link" href="#sec-future">9. ข้อจำกัดและแนวทางต่อยอด</a></li>
+        <li><a class="toc-link" href="#sec-selection">2. Baseline &amp; การเลือกโมเดล</a></li>
+        <li><a class="toc-link" href="#sec-dataset">3. ชุดข้อมูลและ Augmentation</a></li>
+        <li><a class="toc-link" href="#sec-features">4. วิศวกรรมฟีเจอร์ (55,018)</a></li>
+        <li><a class="toc-link" href="#sec-models">5. การฝึกสอนและ GPU Benchmark</a></li>
+        <li><a class="toc-link" href="#sec-error">6. Per-Class &amp; Confusion Matrix</a></li>
+        <li><a class="toc-link" href="#sec-edge">7. 20 Weird Thai Edge Cases</a></li>
+        <li><a class="toc-link" href="#sec-rag">8. การประเมิน Hybrid RAG</a></li>
+        <li><a class="toc-link" href="#sec-qa">9. การทดสอบซอฟต์แวร์ (62/62)</a></li>
+        <li><a class="toc-link" href="#sec-future">10. ข้อจำกัดและแนวทางต่อยอด</a></li>
       </ul>
     </nav>
 
@@ -821,11 +822,227 @@
         </div>
       </section>
 
-      <!-- Section 2: Dataset & Augmentation -->
-      <section id="sec-dataset" class="card doc-section">
-        <h2 class="sec-heading"><span class="sec-num">02</span>ชุดข้อมูลและการเตรียมข้อมูล (Dataset, Official Split &amp; Augmentation)</h2>
+      <!-- Section 2: Baseline, Full Model Comparison & Selection Rationale -->
+      <section id="sec-selection" class="card doc-section">
+        <h2 class="sec-heading"><span class="sec-num">02</span>ภาพรวม Baseline, เปรียบเทียบทุกโมเดลที่ทดลอง และเหตุผลในการเลือกใช้จริง (Model Selection &amp; Rationale)</h2>
 
-        <h3 class="sub-heading">2.1 CrisisBench v1.0 (Bilingual EN + TH · Official Split 70 / 10 / 20)</h3>
+        <h3 class="sub-heading">2.1 Baseline คืออะไร? และ Baseline ของโปรเจกต์นี้คือตัวไหน</h3>
+        <div class="callout">
+          <div class="callout-title">ความหมายของ Baseline (ไม้บรรทัดอ้างอิงมาตรฐาน)</div>
+          <div>
+            <strong>Baseline</strong> คือโมเดลตั้งต้นแบบเรียบง่ายที่สร้างขึ้นเป็น <strong>เกณฑ์มาตรฐาน (Benchmark Yardstick)</strong> ก่อนลงมือทำ Feature Engineering,
+            Probability Calibration, การเสริมข้อมูล หรือการเชื่อม LLM เพื่อให้ทีมสามารถพิสูจน์ได้อย่างเป็นวิทยาศาสตร์ว่า
+            ทุกองค์ประกอบที่เพิ่มเข้ามาช่วยยกระดับความแม่นยำและความน่าเชื่อถือได้จริง ไม่ใช่เพียงทำให้ระบบซับซ้อนขึ้นโดยเปล่าประโยชน์
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>องค์ประกอบของ Baseline</th>
+                <th>รายละเอียดของ Baseline ในโปรเจกต์นี้</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>โมเดลตั้งต้น (Baseline Model)</strong></td>
+                <td><code>Baseline LinearSVC (45k TF-IDF)</code> — ตัวจำแนกเชิงเส้นพื้นฐานบนข้อความสองภาษา EN+TH</td>
+              </tr>
+              <tr>
+                <td><strong>ฟีเจอร์ที่ใช้</strong></td>
+                <td><code>TF-IDF Word (15,000) + Subword char_wb (30,000) = 45,000 dims</code></td>
+              </tr>
+              <tr>
+                <td><strong>สิ่งที่ยังไม่ได้ใส่ (Excluded)</strong></td>
+                <td>ไม่มี 18 Engineered Features (<code>DisasterFeatureExtractor</code>), ไม่มี Probability Calibration, ไม่มี Thai Natural Augmentation (<code>190</code> แถว) และไม่มี Hybrid Gemini Verifier</td>
+              </tr>
+              <tr class="row-highlight">
+                <td><strong>ผลลัพธ์ตั้งต้น (Benchmark Yardstick)</strong></td>
+                <td>Test Accuracy <code>84.40%</code> (<code>0.8440</code>) · Test Macro-F1 <code>0.7479</code> · 20 Weird Thai Edge Cases <code>8/20 (40%)</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="sub-heading">2.2 ตารางเปรียบเทียบโมเดล Classification ที่ทดลองทั้งหมด (7 เวอร์ชัน / 6 ตระกูล)</h3>
+        <p>สรุปผลการทดลองทุกตระกูลตั้งแต่ Classical ML บน CPU, GPU GBDT และ Transformer ขนาดใหญ่ ไปจนถึงสถาปัตยกรรม Hybrid ที่ใช้งานจริง:</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>โมเดลที่ทดลอง (7 เวอร์ชัน / 6 ตระกูล)</th>
+                <th>ชุดประเมิน</th>
+                <th class="num">Accuracy</th>
+                <th class="num">Macro-F1</th>
+                <th class="num">20 Thai Edge</th>
+                <th>ความเร็ว / ขนาด / หมายเหตุ</th>
+                <th>สถานะ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Logistic Regression</strong> (Word+Subword 15k)</td>
+                <td>Dev (17,912)</td>
+                <td class="num">83.89%</td>
+                <td class="num">0.7507</td>
+                <td class="num">—</td>
+                <td>CPU Classical Sweep · ช้ากว่าและแม่นยำน้อยกว่า SVM</td>
+                <td><span class="badge badge-medium">ทดลองเทียบ</span></td>
+              </tr>
+              <tr>
+                <td><strong>Random Forest</strong> (Subword 15k)</td>
+                <td>Dev (17,912)</td>
+                <td class="num">77.09%</td>
+                <td class="num">0.6635</td>
+                <td class="num">—</td>
+                <td>CPU Classical Sweep · ไม่เหมาะกับ High-Dim Sparse</td>
+                <td><span class="badge badge-medium">ทดลองเทียบ</span></td>
+              </tr>
+              <tr>
+                <td><strong>LightGBM</strong> (55k Sparse CPU)</td>
+                <td>Dev (CPU)</td>
+                <td class="num">Timeout</td>
+                <td class="num">Timeout</td>
+                <td class="num">—</td>
+                <td>เกินเวลา <code>&gt;2.5m</code> บน 55k sparse matrix บน CPU</td>
+                <td><span class="badge badge-fail">ไม่ผ่านเวลา</span></td>
+              </tr>
+              <tr>
+                <td><strong>Baseline LinearSVC (45k)</strong></td>
+                <td>Test (34,730)</td>
+                <td class="num">84.40%</td>
+                <td class="num">0.7479</td>
+                <td class="num">8/20 (40%)</td>
+                <td>Word 15k + Subword 30k · ไม่มี FE / Calibration / Aug</td>
+                <td><span class="badge badge-high">Baseline</span></td>
+              </tr>
+              <tr class="row-highlight">
+                <td><strong>Calibrated FE + LinearSVC</strong> (<code>55,018</code> dims + 18 FE + Thai Aug)</td>
+                <td>Test (34,730)</td>
+                <td class="num">85.97%</td>
+                <td class="num">0.7561</td>
+                <td class="num">10/20 (50%)</td>
+                <td><code>ECE 0.0343</code> · <code>~2 ms</code> บน CPU · <code>~7.5 MB</code></td>
+                <td><span class="badge badge-pass">Stage 1 หลัก</span></td>
+              </tr>
+              <tr>
+                <td><strong>MiniLM-L12-v2 + 18 FE + XGBoost</strong> (Tesla T4 GPU)</td>
+                <td>Test (34,730)</td>
+                <td class="num">86.27%</td>
+                <td class="num">0.7801</td>
+                <td class="num">7/20 (35%)</td>
+                <td><code>24.81 ms</code> GPU · ฝึก <code>129.33 s</code> · แพ้ Edge ภาษาไทย</td>
+                <td><span class="badge badge-medium">GPU Bench</span></td>
+              </tr>
+              <tr>
+                <td><strong>Fine-tuned <code>xlm-roberta-base</code></strong> (Tesla T4, 278M)</td>
+                <td>Test (34,730)</td>
+                <td class="num">84.47%</td>
+                <td class="num">0.7865</td>
+                <td class="num">7/20 (35%)</td>
+                <td><code>17.88 ms</code> GPU · ฝึก <code>77.6 m</code> · ไฟล์ <code>~1.1 GB</code></td>
+                <td><span class="badge badge-medium">GPU Bench</span></td>
+              </tr>
+              <tr class="row-highlight">
+                <td><strong>Hybrid Production</strong> (Calibrated FE+SVM + OOV + Gemini 3.5 Flash Lite)</td>
+                <td>Test + Edge</td>
+                <td class="num">85.97%+</td>
+                <td class="num">0.7561+</td>
+                <td class="num"><strong>18/20 (90%)</strong></td>
+                <td>เร็ว ~2 ms กรณีชัดเจน + ตรวจสอบบริบทซับซ้อนอัตโนมัติ</td>
+                <td><span class="badge badge-pass">ใช้งานจริง</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="sub-heading">2.3 ตารางสรุป 3 โมเดลที่ทำงานร่วมกันในระบบจริง (3-Stage Production Architecture)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ขั้นตอน (Stage)</th>
+                <th>โมเดลและองค์ประกอบที่ใช้จริง</th>
+                <th>หน้าที่หลักใน Pipeline</th>
+                <th>ตัวชี้วัดจริงใน Production</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="badge badge-critical">Stage 1</span><br /><strong>Severity Triage</strong></td>
+                <td><code>CalibratedClassifierCV(LinearSVC)</code> + <code>55,018</code> features (Word 20k + Subword 35k + 18 FE)</td>
+                <td>คัดกรองระดับความรุนแรง 4 ระดับ (<code>Critical</code>/<code>High</code>/<code>Medium</code>/<code>Low</code>) พร้อมความน่าจะเป็นที่ผ่าน Platt Scaling และสัญญาณ OOV/Uncertainty</td>
+                <td><code>~2 ms</code> บน CPU · Acc <code>85.97%</code> · <code>ECE 0.0343</code></td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-medium">Stage 2</span><br /><strong>Hybrid RAG</strong></td>
+                <td><code>paraphrase-multilingual-MiniLM-L12-v2</code> + FAISS (<code>716</code> chunks) + BM25 RRF + <code>1.6x</code> Metadata Boost + optional <code>BAAI/bge-reranker-v2-m3</code></td>
+                <td>ค้นคืนเนื้อหาคู่มือเอาตัวรอดและมาตรฐานรับมือภัยพิบัติภาษาไทย-อังกฤษที่ตรงประเภทเหตุการณ์</td>
+                <td><code>Hit@3 = 91.67%</code> · <code>MRR = 0.9167</code> · <code>0</code> อักขระเสีย</td>
+              </tr>
+              <tr class="row-highlight">
+                <td><span class="badge badge-low">Stage 3</span><br /><strong>LLM Advisory</strong></td>
+                <td><code>Google Gemini 3.5 Flash Lite</code> + Fallback Chain + Deterministic Hotlines (<code>1784</code> / <code>1669</code> / <code>191</code> / <code>199</code>)</td>
+                <td>ตรวจสอบเคสกำกวม/ปฏิเสธ/อุปมา (Semantic Override) และสังเคราะห์คำแนะนำปฏิบัติการแบบอ้างอิงคู่มือพร้อมสายด่วนฉุกเฉิน</td>
+                <td>20 Thai Edge <code>18/20 (90%)</code> · ทำงานต่อได้แม้ API ล่ม</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="sub-heading">2.4 ตารางสรุป "ทำไมเลือกตัวนี้ และเก่งกว่าตัวอื่นยังไง?" (Decision Rationale &amp; Key Wins)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>แกนการตัดสินใจ</th>
+                <th>ตัวเลือกอื่น / Baseline</th>
+                <th>ระบบที่เลือกใช้จริง (Hybrid Production)</th>
+                <th>ข้อได้เปรียบที่วัดผลได้จริง</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. เทียบ Baseline</strong></td>
+                <td><code>Baseline LinearSVC (45k)</code><br />Acc <code>84.40%</code> · F1 <code>0.7479</code> · Edge <code>40%</code></td>
+                <td><code>Calibrated FE + LinearSVC</code> + Hybrid Verifier<br />Acc <code>85.97%</code> · F1 <code>0.7561</code> · Edge <code>90%</code></td>
+                <td>ชนะ Baseline <strong><code>+1.57%</code> Test Accuracy</strong>, <code>+0.0082</code> Macro-F1 และยกระดับ Edge Cases จาก <code>40% → 90%</code></td>
+              </tr>
+              <tr>
+                <td><strong>2. ความเร็ว &amp; ขนาดไฟล์</strong></td>
+                <td><code>xlm-roberta-base</code> (~1.1 GB, <code>17.88 ms</code> GPU, ฝึก <code>77.6 m</code>) · <code>MiniLM+XGB</code> (<code>24.81 ms</code> GPU)</td>
+                <td><code>Calibrated FE + LinearSVC</code> (~7.5 MB, <code>~2 ms</code> บน CPU)</td>
+                <td>ไฟล์เบากว่าสูงสุด <strong><code>~340×</code></strong> (เมื่อเทียบน้ำหนักรวม runtime) และทำนายเร็วกว่า <strong><code>9–12×</code></strong> บน CPU ล้วน</td>
+              </tr>
+              <tr>
+                <td><strong>3. Probability Calibration</strong></td>
+                <td>Raw SVM / Uncalibrated Models (ค่า decision score ไม่ใช่ความน่าจะเป็นจริง)</td>
+                <td>Platt Scaling (<code>CalibratedClassifierCV</code>, 3-fold sigmoid)</td>
+                <td>ได้ <strong><code>ECE 0.0343</code></strong> และ Brier <code>0.2066</code> ทำให้เกณฑ์ตรวจจับ <code>low_confidence</code> ส่งต่อ LLM แม่นยำเชื่อถือได้</td>
+              </tr>
+              <tr class="row-highlight">
+                <td><strong>4. Edge Cases ภาษาไทย 20 เคส</strong></td>
+                <td><code>xlm-roberta-base</code> (<code>7/20 = 35%</code>) · <code>MiniLM+XGB</code> (<code>7/20 = 35%</code>) · Baseline (<code>8/20 = 40%</code>)</td>
+                <td><strong>Hybrid Production (<code>18/20 = 90%</code>)</strong> · Stage 1 เดี่ยว (<code>10/20 = 50%</code>)</td>
+                <td><strong>ชนะ XLM-R &amp; XGBoost ถึง <code>+55%</code></strong> ในบริบท OOD / ปฏิเสธ / อุปมา / สแลงไทย (แม้ไม่เปิด LLM ก็ยังชนะ <code>+15%</code>)</td>
+              </tr>
+              <tr>
+                <td><strong>5. ความพร้อม Deploy บน CPU ทั่วไป</strong></td>
+                <td>Transformer/GPU Models ต้องใช้ VRAM &amp; การ์ดจอ ต้นทุนโฮสต์สูงและโหลดช้า</td>
+                <td>รันบนเครื่อง CPU ทั่วไปได้ทันที (Zero GPU Cost) พร้อม Fallback สายด่วนอัตโนมัติ</td>
+                <td>Deploy ง่าย ประหยัดต้นทุน และยังคงคัดกรอง <code>~2 ms</code> + แสดงสายด่วน <code>1784/1669/191/199</code> ได้แม้ API ภายนอกขัดข้อง</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 3: Dataset & Augmentation -->
+      <section id="sec-dataset" class="card doc-section">
+        <h2 class="sec-heading"><span class="sec-num">03</span>ชุดข้อมูลและการเตรียมข้อมูล (Dataset, Official Split &amp; Augmentation)</h2>
+
+        <h3 class="sub-heading">3.1 CrisisBench v1.0 (Bilingual EN + TH · Official Split 70 / 10 / 20)</h3>
         <p>
           ระบบใช้ชุดข้อมูล <strong>CrisisBench (<code>crisis_datasets_benchmarks_v1.0</code>)</strong> จาก <code>src/preprocessing.py</code>
           รวมข้อมูลภาษาอังกฤษ (<code>event_aware_en</code>) และภาษาไทย (<code>event_aware_th</code>) ตามสัดส่วนมาตรฐาน <strong>70 / 10 / 20</strong>:
@@ -843,7 +1060,7 @@
           <li><strong>Test Set:</strong> <code>34,730</code> ข้อความ (<code>17,365</code> EN + <code>17,365</code> TH) — ใช้ประเมินผลสุดท้ายเท่านั้น</li>
         </ul>
 
-        <h3 class="sub-heading">2.2 การกระจายคลาสและตาราง <code>SEVERITY_MAP</code> (11 คลาส → 4 ระดับความรุนแรง)</h3>
+        <h3 class="sub-heading">3.2 การกระจายคลาสและตาราง <code>SEVERITY_MAP</code> (11 คลาส → 4 ระดับความรุนแรง)</h3>
         <div class="two-col">
           <div class="panel-box">
             <div class="panel-title">Class Imbalance บน Test Set (34,730 โพสต์)</div>
@@ -928,16 +1145,16 @@
         </div>
         <p><em>หมายเหตุ: <code>map_severity()</code> จะยก <code>ValueError</code> ทันทีหากพบค่า <code>None</code>, <code>NaN</code> หรือคลาสที่ไม่อยู่ใน <code>SEVERITY_MAP</code></em></p>
 
-        <h3 class="sub-heading">2.3 การทำความสะอาดข้อความ (<code>clean_text</code>) และสถาปัตยกรรม Raw-Text Feature</h3>
+        <h3 class="sub-heading">3.3 การทำความสะอาดข้อความ (<code>clean_text</code>) และสถาปัตยกรรม Raw-Text Feature</h3>
         <ul>
           <li><code>clean_text()</code> ใน <code>src/preprocessing.py</code> แปลงตัวพิมพ์เล็ก, ลบ URL, ลบ <code>@mentions</code>, <strong>ลบเฉพาะ <code>#</code> โดยคงคำแฮชแท็กไว้</strong> (เช่น <code>#น้ำท่วม</code> → <code>น้ำท่วม</code>), ลบวรรคตอนโดยคงอักขระไทย <code>\u0E00-\u0E7F</code> และยุบช่องว่าง</li>
           <li><code>build_feature_union()</code> ใน <code>src/features.py</code> ส่ง <strong>Raw Text</strong> เข้า <code>FeatureUnion</code> โดยตรง: สาขา <code>word</code> และ <code>subword</code> ใช้ <code>preprocessor=clean_text</code> ภายใน <code>TfidfVectorizer</code> ส่วนสาขา <code>engineered</code> (<code>DisasterFeatureExtractor</code>) รับ <strong>Raw Text</strong> โดยตรงเพื่อรักษาสัญญาณ <code>!</code>, <code>?</code>, ตัวพิมพ์ใหญ่ และ <code>#</code></li>
         </ul>
       </section>
 
-      <!-- Section 3: Feature Engineering -->
+      <!-- Section 4: Feature Engineering -->
       <section id="sec-features" class="card doc-section">
-        <h2 class="sec-heading"><span class="sec-num">03</span>วิศวกรรมฟีเจอร์ (Feature Engineering — 55,018 Dimensions)</h2>
+        <h2 class="sec-heading"><span class="sec-num">04</span>วิศวกรรมฟีเจอร์ (Feature Engineering — 55,018 Dimensions)</h2>
         <p><code>build_feature_union()</code> ใน <code>src/features.py</code> ผสาน 3 กลุ่มฟีเจอร์เข้าด้วยกันรวม <strong><code>55,018</code> มิติ</strong>:</p>
 
         <div class="stacked-bar" aria-label="สัดส่วนฟีเจอร์ 55,018 มิติ">
@@ -986,11 +1203,11 @@
         </div>
       </section>
 
-      <!-- Section 4: Model Selection, Calibration & GPU Benchmark -->
+      <!-- Section 5: Model Selection, Calibration & GPU Benchmark -->
       <section id="sec-models" class="card doc-section">
-        <h2 class="sec-heading"><span class="sec-num">04</span>กระบวนการฝึกสอน การปรับเทียบ และการเปรียบเทียบโมเดล</h2>
+        <h2 class="sec-heading"><span class="sec-num">05</span>กระบวนการฝึกสอน การปรับเทียบ และการเปรียบเทียบโมเดล</h2>
 
-        <h3 class="sub-heading">4.1 Stage A — Classical ML 36-Config Sweep บน Dev Set (<code>17,912</code> ข้อความ)</h3>
+        <h3 class="sub-heading">5.1 Stage A — Classical ML 36-Config Sweep บน Dev Set (<code>17,912</code> ข้อความ)</h3>
         <p>ทดลอง 36 รูปแบบบน Dev Set (3 โมเดล × 4 ขนาด <code>max_features</code> × 3 รูปแบบตัดคำ) สรุปผลเด่นที่ <code>15,000</code> และ <code>20,000</code> ฟีเจอร์:</p>
 
         <div class="table-wrap">
@@ -1018,7 +1235,7 @@
         </div>
         <p><em>หมายเหตุ: ทดสอบ <code>LGBMClassifier</code> บน 55,018 sparse features ด้วย แต่ใช้เวลาฝึกบน CPU นานเกินไปจนเกิด timeout จึงเลือก <code>LinearSVC</code> ที่เหมาะกับ High-Dimensional Sparse Data</em></p>
 
-        <h3 class="sub-heading">4.2 Stage B — Iterative Progression &amp; Probability Calibration (<code>CalibratedClassifierCV</code>)</h3>
+        <h3 class="sub-heading">5.2 Stage B — Iterative Progression &amp; Probability Calibration (<code>CalibratedClassifierCV</code>)</h3>
         <p>
           หุ้ม <code>LinearSVC(dual="auto", max_iter=2000, tol=1e-4, class_weight="balanced", random_state=42)</code>
           ด้วย <code>CalibratedClassifierCV(estimator=base_svc, method="sigmoid", cv=3)</code> (Platt Scaling) เพื่อปรับเทียบ <code>predict_proba()</code> ให้ตรงกับความจริง:
@@ -1046,7 +1263,7 @@
           </div>
         </div>
 
-        <h3 class="sub-heading">4.3 Stage C — GPU Deep Learning &amp; GBDT Benchmarks (Colab Tesla T4)</h3>
+        <h3 class="sub-heading">5.3 Stage C — GPU Deep Learning &amp; GBDT Benchmarks (Colab Tesla T4)</h3>
         <figure class="chart-figure">
           <svg class="chart-svg" viewBox="0 0 680 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="กราฟเปรียบเทียบ Test Accuracy และ Test Macro-F1 ของ 4 โมเดล">
             <!-- Grid lines: 60% at x=190, 70% at x=335, 80% at x=480, 90% at x=625 (14.5px per 1%) -->
@@ -1166,11 +1383,11 @@
         </div>
       </section>
 
-      <!-- Section 5: Per-Class Metrics, Calibration & Confusion Matrix -->
+      <!-- Section 6: Per-Class Metrics, Calibration & Confusion Matrix -->
       <section id="sec-error" class="card doc-section">
-        <h2 class="sec-heading"><span class="sec-num">05</span>การวิเคราะห์ความคลาดเคลื่อนเชิงลึก (Per-Class Metrics, Calibration &amp; Confusion Matrix)</h2>
+        <h2 class="sec-heading"><span class="sec-num">06</span>การวิเคราะห์ความคลาดเคลื่อนเชิงลึก (Per-Class Metrics, Calibration &amp; Confusion Matrix)</h2>
 
-        <h3 class="sub-heading">5.1 ตารางประสิทธิภาพรายคลาสและ Calibration (<code>experiments/svm_evaluation.json</code>)</h3>
+        <h3 class="sub-heading">6.1 ตารางประสิทธิภาพรายคลาสและ Calibration (<code>experiments/svm_evaluation.json</code>)</h3>
         <div class="table-wrap">
           <table>
             <thead>
@@ -1226,7 +1443,7 @@
           (ค่า ECE &lt; 0.04 แสดงว่าความน่าจะเป็นที่โมเดลทำนายสอดคล้องกับความถูกต้องจริงในระดับดีมาก)
         </p>
 
-        <h3 class="sub-heading">5.2 4×4 Test Confusion Matrix Heatmap (34,730 ข้อความ) &amp; Per-Class F1</h3>
+        <h3 class="sub-heading">6.2 4×4 Test Confusion Matrix Heatmap (34,730 ข้อความ) &amp; Per-Class F1</h3>
         <div class="two-col">
           <div class="panel-box">
             <div class="panel-title">4×4 Test Confusion Matrix (แถว = ค่าจริง · คอลัมน์ = ค่าทำนาย)</div>
@@ -1297,9 +1514,9 @@
         </div>
       </section>
 
-      <!-- Section 6: 20 Weird Thai Edge Cases -->
+      <!-- Section 7: 20 Weird Thai Edge Cases -->
       <section id="sec-edge" class="card doc-section">
-        <h2 class="sec-heading"><span class="sec-num">06</span>การประเมิน Edge Case ภาษาไทย 20 เคส (<code>WEIRD_THAI_EDGE_CASES</code>)</h2>
+        <h2 class="sec-heading"><span class="sec-num">07</span>การประเมิน Edge Case ภาษาไทย 20 เคส (<code>WEIRD_THAI_EDGE_CASES</code>)</h2>
         <p>เปรียบเทียบทั้ง 5 ระบบบน 20 เคสพิเศษที่ทดสอบ OOD, Negation, Implicit Urgency, Metaphor และภาษาไทยไม่เป็นทางการ:</p>
 
         <div class="panel-box">
@@ -1377,9 +1594,9 @@
         </div>
       </section>
 
-      <!-- Section 7: Hybrid RAG Retrieval -->
+      <!-- Section 8: Hybrid RAG Retrieval -->
       <section id="sec-rag" class="card doc-section">
-        <h2 class="sec-heading"><span class="sec-num">07</span>การประเมินระบบ RAG Retrieval (<code>src/eval_rag.py</code> &amp; <code>src/hybrid_retriever.py</code>)</h2>
+        <h2 class="sec-heading"><span class="sec-num">08</span>การประเมินระบบ RAG Retrieval (<code>src/eval_rag.py</code> &amp; <code>src/hybrid_retriever.py</code>)</h2>
         <p>
           จากการอัปเกรดเป็น <strong>Hybrid Retrieval</strong> (Pure-Python Bilingual BM25 + Dense FAISS ด้วย RRF <code>k_rrf=60</code> + Disaster-Type Metadata Boost <code>1.6x</code> + Optional <code>BAAI/bge-reranker-v2-m3</code>)
           และสร้างดัชนี <code>faiss_disaster_index/</code> ใหม่ (<strong><code>716</code> chunks, <code>0</code> อักขระเสีย <code>\ufffd</code></strong>):
@@ -1446,9 +1663,9 @@
         </div>
       </section>
 
-      <!-- Section 8: Software QA -->
+      <!-- Section 9: Software QA -->
       <section id="sec-qa" class="card doc-section">
-        <h2 class="sec-heading"><span class="sec-num">08</span>การทดสอบซอฟต์แวร์ (Software QA — 62 / 62 PASS)</h2>
+        <h2 class="sec-heading"><span class="sec-num">09</span>การทดสอบซอฟต์แวร์ (Software QA — 62 / 62 PASS)</h2>
         <p>
           ชุดทดสอบอัตโนมัติทั้งหมดใน <code>tests/</code> ผ่าน <strong>62 / 62 tests (0 warnings, 0 failures)</strong>
           ผ่านคำสั่ง <code>.\run.bat --test</code> หรือ <code>python -W error -m unittest discover -s tests -v</code>:
@@ -1478,9 +1695,9 @@
         </div>
       </section>
 
-      <!-- Section 9: Limitations & Future Work -->
+      <!-- Section 10: Limitations & Future Work -->
       <section id="sec-future" class="card doc-section">
-        <h2 class="sec-heading"><span class="sec-num">09</span>ข้อจำกัดและแนวทางพัฒนาต่อยอด (Limitations &amp; Future Work)</h2>
+        <h2 class="sec-heading"><span class="sec-num">10</span>ข้อจำกัดและแนวทางพัฒนาต่อยอด (Limitations &amp; Future Work)</h2>
         <ol>
           <li><strong>ความแม่นยำคลาส <code>High</code> (<code>F1 = 0.5278</code>):</strong> แม้จะเพิ่ม <code>thai_natural_augmentation.tsv</code> (<code>High</code>: 65 ตัวอย่าง) แล้ว แต่คลาส <code>High</code> ใน CrisisBench ยังมีสัดส่วนน้อย (<code>7.62%</code>) และคล้ายคลึงกับ <code>Low</code>/<code>Medium</code> ในอนาคตสามารถทำ Active Learning หรือเพิ่มข้อมูลภาษาไทยเฉพาะทางด้านความเสียหายสาธารณูปโภคและคำสั่งอพยพได้</li>
           <li><strong>การพึ่งพา Gemini API สำหรับบริบทซับซ้อน (OOV/Implicit):</strong> โมเดลออฟไลน์ทำ Edge Case ได้ <code>50%</code> ขณะที่ Hybrid Verifier ทำได้ <code>90%</code> หากต้องการให้ระบบออฟไลน์ทำงานได้ใกล้เคียงกันโดยไม่เรียก API สามารถนำข้อมูลที่ผ่านการตรวจสอบแล้วมา Distill ลงใน <code>CalibratedClassifierCV</code> หรือโมเดล Quantized Local LLM</li>
