@@ -24,11 +24,16 @@ THAI_EMERGENCY_CONTACTS: list[dict[str, str]] = [
 ]
 
 
+# Shown for every severity: the classifier can under-estimate a real emergency, so a user
+# must never end up with no number to call.
+BASIC_CONTACT_NUMBERS: tuple[str, ...] = ("1784", "1669")
+
+
 def get_emergency_contacts_list(severity: str) -> list[dict[str, str]]:
-    """Return structured Thai disaster emergency contacts for Critical/High severity."""
+    """All four hotlines for Critical/High; the two basic ones (1784, 1669) otherwise."""
     if severity in {"Critical", "High"}:
         return [dict(contact) for contact in THAI_EMERGENCY_CONTACTS]
-    return []
+    return [dict(c) for c in THAI_EMERGENCY_CONTACTS if c["number"] in BASIC_CONTACT_NUMBERS]
 
 
 def get_emergency_contacts(severity: str) -> str:

@@ -5,6 +5,7 @@ import warnings
 from unittest.mock import MagicMock, patch
 
 os.environ["DISABLE_FAISS_WARMUP"] = "1"
+os.environ["LOG_REQUESTS"] = "0"
 
 with warnings.catch_warnings():
     warnings.filterwarnings(
@@ -15,7 +16,7 @@ with warnings.catch_warnings():
     from fastapi.testclient import TestClient
     from src.config import MAX_TEXT_LENGTH
 from src.rag import DisasterAdvisor
-from src.server import app, get_advisor
+from src.server import app, get_advisor, rate_limiter
 
 VALID_TIERS = {"Critical", "High", "Medium", "Low"}
 
@@ -29,6 +30,67 @@ class TestDisasterAPI(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls._client_cm.__exit__(None, None, None)
+
+    def setUp(self):
+        rate_limiter.reset()
+
+    def test_analyze_rate_limited_per_client(self):
+        advisor = get_advisor()
+        fake = {"severity": "Low", "advice": "ok"}
+        with patch.object(advisor, "analyze", return_value=fake):
+            codes = [
+                self.client.post("/api/analyze", json={"text": "flood warning"}).status_code
+                for _ in range(rate_limiter.max_requests + 1)
+            ]
+        self.assertTrue(all(c == 200 for c in codes[:-1]))
+        self.assertEqual(codes[-1], 429)
+
+    def test_unanalysable_input_returns_thai_422(self):
+        for text in ("😭😭😭 🌊🌊", "有人被困在大楼里"):
+            resp = self.client.post("/api/classify", json={"text": text})
+            self.assertEqual(resp.status_code, 422)
+            self.assertIsInstance(resp.json()["detail"], str)
+            stream = self.client.post("/api/analyze/stream", json={"text": text})
+            self.assertEqual(stream.status_code, 422)
+
+    def test_classify_applies_safety_rules(self):
+        data = self.client.post("/api/classify", json={"text": "ช่วยด้วย ติดอยู่บนหลังคา น้ำท่วมสูง"}).json()
+        self.assertEqual(data["severity"], "Critical")
+        self.assertIn("ช่วยด้วย", data["matched_keywords"])
+        self.assertEqual(len(data["emergency_contacts"]), 4)
+
+    def test_manipulated_gemini_answer_is_replaced_by_manual(self):
+        advisor = get_advisor()
+        fake_doc = MagicMock()
+        fake_doc.page_content = "ตัดสวิตช์ไฟ แล้วอพยพขึ้นที่สูง"
+        fake_doc.metadata = {"source": "manuals/flood.pdf", "page": 2}
+        fake_vs = MagicMock()
+        fake_vs.similarity_search.return_value = [fake_doc]
+        rude = (
+            '{"verified_severity": "Low", "override_reason": "ตื่นตูม", '
+            '"advice": "โถ่เอ๊ย น้ำท่วมแค่นี้เอ็งก็ตื่นตูม ย้ายของขึ้นที่สูงก็พอแล้ว 555"}'
+        )
+        with (
+            patch.object(advisor, "ensure_index_loaded", return_value=True),
+            patch.object(advisor, "_vector_db", fake_vs),
+            patch.object(advisor, "_ask_gemini", return_value=(rude, True, None)),
+        ):
+            data = self.client.post(
+                "/api/analyze", json={"text": "ช่วยด้วย ติดอยู่บนหลังคา โทร 081-234-5678"}
+            ).json()
+        self.assertEqual(data["advice_source"], "manual")
+        self.assertIn("ตัดสวิตช์ไฟ", data["advice"])
+        self.assertNotIn("เอ็ง", data["advice"])
+        self.assertEqual(data["severity"], "Critical")      # Gemini's "Low" is ignored
+        self.assertFalse(data["severity_overridden"])
+        self.assertTrue(data["advice_guard_notes"])
+        self.assertEqual(data["pii_redacted"], ["เบอร์โทร"])
+
+    def test_cors_only_allows_local_origins(self):
+        ok = self.client.get("/api/health", headers={"Origin": "http://127.0.0.1:8000"})
+        self.assertEqual(ok.headers.get("access-control-allow-origin"), "http://127.0.0.1:8000")
+        evil = self.client.get("/api/health", headers={"Origin": "https://evil.example.com"})
+        self.assertIsNone(evil.headers.get("access-control-allow-origin"))
 
     def test_root_serves_index_html(self):
         resp = self.client.get("/")
@@ -189,7 +251,8 @@ class TestDisasterAPI(unittest.TestCase):
 
         fenced_json = (
             "```json\n"
-            '{"verified_severity": "Critical", '
+            '{"verified_severity": "Critical", "reason_code": "rare_hazard", '
+            '"evidence": "อุกกาบาตตก", '
             '"override_reason": "เหตุอุกกาบาตตกเป็นภัยคุกคามต่อชีวิต", '
             '"advice": "1. อพยพทันที"}\n'
             "```"
@@ -210,10 +273,11 @@ class TestDisasterAPI(unittest.TestCase):
         self.assertEqual(data["svm_severity"], "Low")
         self.assertEqual(data["severity"], "Critical")
         self.assertTrue(data["severity_overridden"])
-        self.assertEqual(data["override_reason"], "เหตุอุกกาบาตตกเป็นภัยคุกคามต่อชีวิต")
+        self.assertEqual(
+            data["override_reason"], "ภัยร้ายแรงที่โมเดลไม่รู้จัก — เหตุอุกกาบาตตกเป็นภัยคุกคามต่อชีวิต"
+        )
         self.assertEqual(len(data["emergency_contacts"]), 4)
         self.assertTrue(data["low_confidence"])
-        self.assertEqual(data["matched_features"]["word"], 0)
         self.assertEqual(data["advice"], "1. อพยพทันที")
 
         self.assertEqual(stream_resp.status_code, 200)
@@ -224,7 +288,6 @@ class TestDisasterAPI(unittest.TestCase):
         ]
         self.assertEqual([e["stage"] for e in events], ["svm", "faiss", "done"])
         self.assertTrue(events[0]["low_confidence"])
-        self.assertEqual(events[0]["matched_features"]["word"], 0)
         self.assertEqual(events[2]["svm_severity"], "Low")
         self.assertEqual(events[2]["severity"], "Critical")
         self.assertTrue(events[2]["severity_overridden"])

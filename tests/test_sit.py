@@ -53,6 +53,7 @@ class TestSystemIntegration(unittest.TestCase):
         cls.base_url = f"http://127.0.0.1:{cls.port}"
 
         env = os.environ.copy()
+        env["LOG_REQUESTS"] = "0"
         env["DISABLE_FAISS_WARMUP"] = "1"
         env["PYTHONUTF8"] = "1"
 
@@ -153,7 +154,7 @@ class TestSystemIntegration(unittest.TestCase):
             if data["severity"] in {"Critical", "High"}:
                 self.assertEqual(len(data["emergency_contacts"]), 4)
             else:
-                self.assertEqual(data["emergency_contacts"], [])
+                self.assertEqual({c["number"] for c in data["emergency_contacts"]}, {"1784", "1669"})
 
     def test_sit_04_live_input_validation(self):
         invalid_classify = [

@@ -6,6 +6,8 @@ import time
 import unittest
 from unittest.mock import MagicMock, patch
 
+os.environ["LOG_REQUESTS"] = "0"
+
 from src.config import FALLBACK_GEMINI_MODELS
 from src.rag import DisasterAdvisor
 
@@ -26,7 +28,8 @@ class TestDisasterAdvisorResilience(unittest.TestCase):
 
     def test_prompt_template_has_isolation_and_medium_rubric(self):
         self.assertIn("<user_post>\n{news_text}\n</user_post>", DisasterAdvisor.PROMPT_TEMPLATE)
-        self.assertIn('"Medium"', DisasterAdvisor.PROMPT_TEMPLATE)
+        self.assertIn("- Medium:", DisasterAdvisor.PROMPT_TEMPLATE)
+        self.assertIn("การรับบริจาค/อาสาสมัคร/ศูนย์พักพิง", DisasterAdvisor.PROMPT_TEMPLATE)
 
     def test_parse_gemini_json_variants(self):
         advisor = self._make_advisor()

@@ -12,10 +12,12 @@ _VENV_DELEGATED_ENV = "_NLP_VENV_DELEGATED"
 
 def _find_local_venv_python(project_root: Path) -> Path | None:
     candidates = (
-        project_root / ".venv" / "Scripts" / "python.exe",
+        # venv\ first: it is the documented env for this project (pinned requirements.txt).
+        # A stray .venv with newer scikit-learn cannot unpickle the saved model.
         project_root / "venv" / "Scripts" / "python.exe",
-        project_root / ".venv" / "bin" / "python",
+        project_root / ".venv" / "Scripts" / "python.exe",
         project_root / "venv" / "bin" / "python",
+        project_root / ".venv" / "bin" / "python",
     )
     for candidate in candidates:
         if candidate.is_file():

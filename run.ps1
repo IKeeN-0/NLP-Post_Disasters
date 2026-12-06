@@ -14,14 +14,14 @@ $dotVenvUnix = Join-Path $PSScriptRoot ".venv/bin/python"
 $venvWin = Join-Path $PSScriptRoot "venv\Scripts\python.exe"
 $venvUnix = Join-Path $PSScriptRoot "venv/bin/python"
 
-if (Test-Path $dotVenvWin) {
-    $pythonExe = $dotVenvWin
-} elseif (Test-Path $dotVenvUnix) {
-    $pythonExe = $dotVenvUnix
-} elseif (Test-Path $venvWin) {
+if (Test-Path $venvWin) {
     $pythonExe = $venvWin
 } elseif (Test-Path $venvUnix) {
     $pythonExe = $venvUnix
+} elseif (Test-Path $dotVenvWin) {
+    $pythonExe = $dotVenvWin
+} elseif (Test-Path $dotVenvUnix) {
+    $pythonExe = $dotVenvUnix
 } else {
     $pythonExe = "python"
 }

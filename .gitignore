@@ -51,3 +51,6 @@ experiments/checkpoints/
 # *.h5
 # *.pt
 # *.pth
+
+# request logs (PII-redacted, still not for git)
+logs/

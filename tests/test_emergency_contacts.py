@@ -10,9 +10,13 @@ class TestEmergencyContacts(unittest.TestCase):
             for number in ("1784", "1669", "191", "199"):
                 self.assertIn(number, contacts)
 
-    def test_low_and_medium_return_empty(self):
+    def test_low_and_medium_still_get_basic_hotlines(self):
+        # A misclassified emergency must never leave the user without a number to call.
         for severity in ("Low", "Medium"):
-            self.assertEqual(get_emergency_contacts(severity), "")
+            contacts = get_emergency_contacts(severity)
+            self.assertIn("1784", contacts)
+            self.assertIn("1669", contacts)
+            self.assertNotIn("**191**", contacts)
 
     def test_get_emergency_contacts_list_structured(self):
         for severity in ("Critical", "High"):
@@ -25,7 +29,8 @@ class TestEmergencyContacts(unittest.TestCase):
                 self.assertTrue(c["description"])
 
         for severity in ("Low", "Medium"):
-            self.assertEqual(get_emergency_contacts_list(severity), [])
+            numbers = {c["number"] for c in get_emergency_contacts_list(severity)}
+            self.assertEqual(numbers, {"1784", "1669"})
 
 
 if __name__ == "__main__":
