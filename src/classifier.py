@@ -6,6 +6,8 @@ from pathlib import Path
 import joblib
 
 from src.config import MODEL_PATH, PROJECT_ROOT, VECTORIZER_PATH
+from src.features import CRITICAL_LEXICON, _count_lexicon_hits
+from src.guardrails import apply_safety_rules
 from src.preprocessing import clean_text
 
 logger = logging.getLogger(__name__)
@@ -102,10 +104,24 @@ class DisasterSeverityClassifier:
             matched_total = int(features.nnz)
 
         top_prob = max(probabilities.values()) if probabilities else 0.0
-        low_confidence = (matched_total < 15) or (matched_word == 0) or (top_prob < 0.55)
+        # A life-threat term (CRITICAL_LEXICON) that the model still calls "Low" is the most
+        # dangerous disagreement (e.g. rare hazards such as meteors / toxic gas that barely
+        # appear in CrisisBench). Only the warning flag changes, not the predicted tier.
+        # On the realistic test set this flags ~2-3% of posts.
+        # Escalate-only safety rules for first-person distress ("ช่วยด้วย", "trapped", ...).
+        model_severity = severity
+        severity, rule_override, matched_keywords = apply_safety_rules(model_severity, text)
+
+        hazard_vs_low = severity == "Low" and _count_lexicon_hits(text.lower(), CRITICAL_LEXICON) > 0
+        low_confidence = (
+            (matched_total < 15) or (matched_word == 0) or (top_prob < 0.55) or hazard_vs_low
+        )
 
         return {
             "severity": severity,
+            "model_severity": model_severity,
+            "rule_override": rule_override,
+            "matched_keywords": matched_keywords,
             "cleaned_text": cleaned,
             "decision_scores": decision_scores,
             "probabilities": probabilities,

@@ -1,7 +1,7 @@
 {
   "total": 20,
-  "svm_hits": 10,
-  "svm_accuracy": 0.5,
+  "svm_hits": 14,
+  "svm_accuracy": 0.7,
   "hybrid_enabled": false,
   "hybrid_hits": null,
   "hybrid_accuracy": null,
@@ -17,9 +17,9 @@
       "svm_correct": false,
       "low_confidence": true,
       "matched_features": {
-        "word": 0,
+        "word": 5,
         "subword": 12,
-        "total": 12
+        "total": 17
       }
     },
     {
@@ -29,13 +29,13 @@
         "Critical"
       ],
       "text": "เขื่อนแตกแล้ว น้ำกำลังทะลักเข้าหมู่บ้าน หนีขึ้นดอยด่วน",
-      "svm_severity": "Low",
+      "svm_severity": "High",
       "svm_correct": false,
       "low_confidence": false,
       "matched_features": {
-        "word": 7,
+        "word": 10,
         "subword": 81,
-        "total": 88
+        "total": 91
       }
     },
     {
@@ -49,9 +49,9 @@
       "svm_correct": true,
       "low_confidence": true,
       "matched_features": {
-        "word": 2,
-        "subword": 51,
-        "total": 53
+        "word": 7,
+        "subword": 49,
+        "total": 56
       }
     },
     {
@@ -63,11 +63,11 @@
       "text": "แผ่นดินยุบเป็นหลุมยักษ์กลางถนน รถตกลงไป 2 คัน",
       "svm_severity": "Low",
       "svm_correct": false,
-      "low_confidence": false,
+      "low_confidence": true,
       "matched_features": {
-        "word": 8,
-        "subword": 55,
-        "total": 63
+        "word": 10,
+        "subword": 50,
+        "total": 60
       }
     },
     {
@@ -77,13 +77,13 @@
         "Critical"
       ],
       "text": "ไฟใหม้ตึกข้างๆ ควันดำท่วมเลย ช้วยด้วยยย",
-      "svm_severity": "Low",
-      "svm_correct": false,
-      "low_confidence": false,
+      "svm_severity": "Critical",
+      "svm_correct": true,
+      "low_confidence": true,
       "matched_features": {
-        "word": 4,
-        "subword": 36,
-        "total": 40
+        "word": 8,
+        "subword": 37,
+        "total": 45
       }
     },
     {
@@ -93,13 +93,13 @@
         "Critical"
       ],
       "text": "น้ำท่วมมิดหลังคาแล้ว ช่วยที อยู่บนหลังคา 4 คน มีเด็กเล็ก",
-      "svm_severity": "Medium",
-      "svm_correct": false,
-      "low_confidence": true,
+      "svm_severity": "Critical",
+      "svm_correct": true,
+      "low_confidence": false,
       "matched_features": {
-        "word": 10,
+        "word": 12,
         "subword": 80,
-        "total": 90
+        "total": 92
       }
     },
     {
@@ -109,13 +109,13 @@
         "Critical"
       ],
       "text": "ตึกถล่ม!! คนติดอยู่ข้างใน",
-      "svm_severity": "Medium",
-      "svm_correct": false,
-      "low_confidence": true,
+      "svm_severity": "Critical",
+      "svm_correct": true,
+      "low_confidence": false,
       "matched_features": {
-        "word": 4,
+        "word": 11,
         "subword": 43,
-        "total": 47
+        "total": 54
       }
     },
     {
@@ -130,9 +130,9 @@
       "svm_correct": false,
       "low_confidence": false,
       "matched_features": {
-        "word": 8,
+        "word": 4,
         "subword": 54,
-        "total": 62
+        "total": 58
       }
     },
     {
@@ -142,13 +142,13 @@
         "Critical"
       ],
       "text": "แม่หายใจไม่ออก ควันเต็มห้อง ออกประตูไม่ได้",
-      "svm_severity": "Low",
-      "svm_correct": false,
+      "svm_severity": "Critical",
+      "svm_correct": true,
       "low_confidence": false,
       "matched_features": {
         "word": 9,
-        "subword": 56,
-        "total": 65
+        "subword": 57,
+        "total": 66
       }
     },
     {
@@ -161,11 +161,11 @@
       "text": "น้ำเข้ามาในบ้านถึงเอวแล้ว ไฟดับหมด โทรหาใครไม่ติดเลย",
       "svm_severity": "Low",
       "svm_correct": false,
-      "low_confidence": false,
+      "low_confidence": true,
       "matched_features": {
-        "word": 2,
-        "subword": 76,
-        "total": 78
+        "word": 19,
+        "subword": 75,
+        "total": 94
       }
     },
     {
@@ -179,9 +179,9 @@
       "svm_correct": true,
       "low_confidence": true,
       "matched_features": {
-        "word": 10,
+        "word": 15,
         "subword": 67,
-        "total": 77
+        "total": 82
       }
     },
     {
@@ -193,11 +193,11 @@
       "text": "ไม่มีผู้บาดเจ็บหรือเสียชีวิตจากเหตุแผ่นดินไหวครั้งนี้ ทุกคนปลอดภัยดี",
       "svm_severity": "Low",
       "svm_correct": true,
-      "low_confidence": false,
+      "low_confidence": true,
       "matched_features": {
-        "word": 18,
-        "subword": 166,
-        "total": 184
+        "word": 21,
+        "subword": 165,
+        "total": 186
       }
     },
     {
@@ -209,11 +209,11 @@
       "text": "ข่าวปลอมนะครับ ไม่ได้มีน้ำท่วมหรือเขื่อนแตกแต่อย่างใด",
       "svm_severity": "Low",
       "svm_correct": true,
-      "low_confidence": false,
+      "low_confidence": true,
       "matched_features": {
-        "word": 6,
-        "subword": 90,
-        "total": 96
+        "word": 15,
+        "subword": 89,
+        "total": 104
       }
     },
     {
@@ -227,9 +227,9 @@
       "svm_correct": true,
       "low_confidence": false,
       "matched_features": {
-        "word": 6,
+        "word": 11,
         "subword": 60,
-        "total": 66
+        "total": 71
       }
     },
     {
@@ -243,9 +243,9 @@
       "svm_correct": true,
       "low_confidence": false,
       "matched_features": {
-        "word": 1,
-        "subword": 19,
-        "total": 20
+        "word": 6,
+        "subword": 18,
+        "total": 24
       }
     },
     {
@@ -259,9 +259,9 @@
       "svm_correct": true,
       "low_confidence": false,
       "matched_features": {
-        "word": 1,
+        "word": 8,
         "subword": 31,
-        "total": 32
+        "total": 39
       }
     },
     {
@@ -271,13 +271,13 @@
         "Low"
       ],
       "text": "งานท่วมหัวเอาตัวไม่รอดแล้ว ช่วยด้วย",
-      "svm_severity": "Low",
-      "svm_correct": true,
-      "low_confidence": false,
+      "svm_severity": "Critical",
+      "svm_correct": false,
+      "low_confidence": true,
       "matched_features": {
-        "word": 5,
-        "subword": 57,
-        "total": 62
+        "word": 7,
+        "subword": 54,
+        "total": 61
       }
     },
     {
@@ -291,9 +291,9 @@
       "svm_correct": true,
       "low_confidence": false,
       "matched_features": {
-        "word": 3,
+        "word": 8,
         "subword": 51,
-        "total": 54
+        "total": 59
       }
     },
     {
@@ -305,11 +305,11 @@
       "text": "เปิดรับบริจาคข้าวกล่อง น้ำดื่ม และเสื้อชูชีพ ส่งไปช่วยผู้ประสบภัยน้ำท่วมเชียงรายครับ",
       "svm_severity": "Medium",
       "svm_correct": true,
-      "low_confidence": false,
+      "low_confidence": true,
       "matched_features": {
-        "word": 15,
-        "subword": 140,
-        "total": 155
+        "word": 17,
+        "subword": 139,
+        "total": 156
       }
     },
     {
@@ -319,13 +319,13 @@
         "Medium"
       ],
       "text": "ต้องการอาสาสมัครช่วยแพ็คถุงยังชีพที่ศาลาประชาคมพรุ่งนี้ 9 โมงเช้า",
-      "svm_severity": "Critical",
-      "svm_correct": false,
+      "svm_severity": "Medium",
+      "svm_correct": true,
       "low_confidence": true,
       "matched_features": {
-        "word": 6,
+        "word": 11,
         "subword": 102,
-        "total": 108
+        "total": 113
       }
     }
   ]

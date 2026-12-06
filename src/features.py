@@ -9,7 +9,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.pipeline import FeatureUnion, Pipeline
 from sklearn.preprocessing import MaxAbsScaler
 
-from src.preprocessing import clean_text
+from src.preprocessing import clean_text, thai_english_tokenizer
 
 CRITICAL_LEXICON: tuple[str, ...] = (
     # English
@@ -183,6 +183,8 @@ def build_feature_union() -> FeatureUnion:
                 max_features=20000,
                 sublinear_tf=True,
                 preprocessor=clean_text,
+                tokenizer=thai_english_tokenizer,
+                token_pattern=None,
             ),
         ),
         (

@@ -53,10 +53,11 @@ class TestDisasterSeverityClassifier(unittest.TestCase):
             self.assertIsInstance(res["low_confidence"], bool)
 
     def test_oov_thai_post_triggers_low_confidence(self):
+        # With real Thai word segmentation, common words ("ตก", "ที่") now match the word
+        # vocabulary, so the old "word == 0" signal no longer fires. The post must still be
+        # flagged because a life-threat term ("อุกกาบาต") disagrees with a "Low" prediction.
         res = self.classifier.predict("อุกกาบาตตกที่หอไอ่พี")
         self.assertTrue(res["low_confidence"])
-        self.assertEqual(res["matched_features"]["word"], 0)
-        self.assertLess(res["matched_features"]["total"], 15)
 
     def test_missing_artifact_raises_file_not_found(self):
         with self.assertRaises(FileNotFoundError):
