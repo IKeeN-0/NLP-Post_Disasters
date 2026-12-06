@@ -1,0 +1,49 @@
+stages:
+  train_classifier:
+    cmd: python -m src.train --train
+    deps:
+      - src/train.py
+      - src/features.py
+      - src/preprocessing.py
+      - src/config.py
+      - Dataset/crisis_datasets_benchmarks_v1.0/data/event_aware_en
+      - Dataset/crisis_datasets_benchmarks_v1.0/data/event_aware_th
+      - Dataset/thai_natural_augmentation.tsv
+    outs:
+      - best_svm_model.joblib
+      - best_vectorizer.joblib
+    metrics:
+      - experiments/svm_evaluation.json:
+          cache: false
+
+  build_faiss_index:
+    cmd: python -m src.index_builder --preserve-existing-ocr
+    deps:
+      - src/index_builder.py
+      - src/hybrid_retriever.py
+      - src/config.py
+      - manuals
+    outs:
+      - faiss_disaster_index
+
+  eval_rag:
+    cmd: python -m src.eval_rag
+    deps:
+      - src/eval_rag.py
+      - src/hybrid_retriever.py
+      - src/rag.py
+      - faiss_disaster_index
+    metrics:
+      - experiments/rag_eval_results.json:
+          cache: false
+
+  eval_edge_cases:
+    cmd: python -m src.eval_edge_cases
+    deps:
+      - src/eval_edge_cases.py
+      - src/classifier.py
+      - best_svm_model.joblib
+      - best_vectorizer.joblib
+    metrics:
+      - experiments/edge_case_results.json:
+          cache: false

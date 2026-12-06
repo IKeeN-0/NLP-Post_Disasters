@@ -1,0 +1,7 @@
+# Patterns ignored by DVC when tracking directories
+.git/
+.venv/
+venv/
+__pycache__/
+*.pyc
+experiments/checkpoints/

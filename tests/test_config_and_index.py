@@ -178,6 +178,8 @@ class TestIndexBuilder(unittest.TestCase):
             fake_lc_comm = ModuleType("langchain_community")
             fake_lc_loaders = ModuleType("langchain_community.document_loaders")
             fake_lc_loaders.PyPDFLoader = FakePyPDFLoader
+            fake_lc_emb = ModuleType("langchain_community.embeddings")
+            fake_lc_emb.HuggingFaceEmbeddings = MagicMock()
             fake_lc_vs = ModuleType("langchain_community.vectorstores")
             fake_faiss_cls = MagicMock()
             fake_lc_vs.FAISS = fake_faiss_cls
@@ -190,6 +192,7 @@ class TestIndexBuilder(unittest.TestCase):
                     {
                         "langchain_community": fake_lc_comm,
                         "langchain_community.document_loaders": fake_lc_loaders,
+                        "langchain_community.embeddings": fake_lc_emb,
                         "langchain_community.vectorstores": fake_lc_vs,
                         "langchain_text_splitters": fake_splitters,
                     },

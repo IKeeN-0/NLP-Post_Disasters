@@ -22,6 +22,7 @@ from src.config import (
     load_huggingface_embeddings,
 )
 from src.emergency_contacts import get_emergency_contacts, get_emergency_contacts_list
+from src.hybrid_retriever import HybridManualRetriever
 
 if TYPE_CHECKING:
     from src.classifier import DisasterSeverityClassifier
@@ -113,6 +114,7 @@ class DisasterAdvisor:
         self._index_load_lock = threading.Lock()
         self._embeddings = None
         self._vector_db = None
+        self._retriever: HybridManualRetriever | None = None
         self._faiss_loading = False
         self._faiss_error: str | None = None
         self._warmup_thread: threading.Thread | None = None
@@ -186,9 +188,11 @@ class DisasterAdvisor:
                 embeddings,
                 allow_dangerous_deserialization=True,
             )
+            retriever = HybridManualRetriever(vector_db)
             with self._lock:
                 self._embeddings = embeddings
                 self._vector_db = vector_db
+                self._retriever = retriever
                 self._faiss_error = None
             logger.info("FAISS index loaded from %s", self.index_dir)
             return True
@@ -403,7 +407,13 @@ class DisasterAdvisor:
         faiss_error: str | None = None
         try:
             if self.ensure_index_loaded() and self._vector_db is not None:
-                docs = self._vector_db.similarity_search(text, k=k)
+                docstore_dict = getattr(getattr(self._vector_db, "docstore", None), "_dict", None)
+                if self._retriever is None and isinstance(docstore_dict, dict):
+                    self._retriever = HybridManualRetriever(self._vector_db)
+                if self._retriever is not None and isinstance(docstore_dict, dict):
+                    docs = self._retriever.retrieve(text, k=k)
+                else:
+                    docs = self._vector_db.similarity_search(text, k=k)
                 for doc in docs:
                     meta = getattr(doc, "metadata", {}) or {}
                     raw_source = str(meta.get("source", "manual"))

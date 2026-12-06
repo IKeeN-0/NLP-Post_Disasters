@@ -77,10 +77,11 @@ flowchart TB
 | `src/config.py` | ศูนย์กลางค่าคงที่ Path (`MODEL_PATH`, `FAISS_INDEX_DIR`, `WEB_DIR`, ฯลฯ), `DEFAULT_GEMINI_MODEL`, `FALLBACK_GEMINI_MODELS`, `MAX_TEXT_LENGTH=5000`, `load_env()`, `configure_logging()` |
 | `src/preprocessing.py` | `clean_text()`, `SEVERITY_MAP`, `map_severity()`, `resolve_dataset_dir()`, `load_dataset_splits()` (ตัด `train`/`dev` ID ที่ซ้ำออก) |
 | `src/features.py` | `DisasterFeatureExtractor` (18 bilingual engineered features + `MaxAbsScaler`) และ `build_feature_union()` (`55,018` มิติ) |
-| `src/train.py` | CLI สำหรับฝึกสอน `FeatureUnion` + `LinearSVC` (`python -m src.train --train`), ประเมิน Dev/Test และบันทึก `.joblib` |
-| `src/classifier.py` | `DisasterSeverityClassifier` โหลด `.joblib`, คำนวณ `_softmax()`, และตรวจจับ OOV (`matched_features`, `low_confidence`) |
-| `src/index_builder.py` | CLI สร้างฐานข้อมูล FAISS (`python -m src.index_builder [--allow-partial]`), `repair_thai_pdf_text()`, `is_readable_text()`, `extract_pdf_with_gemini_ocr()` (ใช้ `get_default_gemini_model()` + `FALLBACK_GEMINI_MODELS` และป้องกันไม่ให้เขียนทับดัชนีเดิมเมื่อ OCR ล้มเหลว) |
-| `src/rag.py` | `DisasterAdvisor` รวม SVM + Lazy Background FAISS Warmup (`_index_load_lock`) + Hybrid Gemini Semantic Verifier (Fast-fail auth/network/timeout/429/final-404 + placeholder key normalization) + `analyze_stream()` (SSE) |
+| `src/train.py` | CLI สำหรับฝึกสอน `FeatureUnion` + `CalibratedClassifierCV(LinearSVC)` พร้อม Natural Thai Augmentation (`--augment-thai`) และบันทึก ECE/Brier/Confusion Matrix |
+| `src/classifier.py` | `DisasterSeverityClassifier` โหลด `.joblib`, รองรับ `CalibratedClassifierCV` (`predict_proba`), และตรวจจับ OOV (`matched_features`, `low_confidence`) |
+| `src/index_builder.py` | CLI สร้างฐานข้อมูล FAISS (`716` chunks, **`0` `\ufffd`**) พร้อม `disaster_type` metadata และ `--preserve-existing-ocr` |
+| `src/hybrid_retriever.py` | `HybridManualRetriever` ผสาน BM25 2 ภาษา + Dense FAISS ด้วย RRF (`k_rrf=60`) + Disaster-Type Metadata Boost (`1.6x`) + Optional `BAAI/bge-reranker-v2-m3` |
+| `src/rag.py` | `DisasterAdvisor` รวม Calibrated SVM + Lazy Background FAISS Warmup + `HybridManualRetriever` + Hybrid Gemini Semantic Verifier + `analyze_stream()` (SSE) |
 | `src/benchmark_gpu.py` | CLI สำหรับรัน Colab/GPU Benchmark (`MiniLM + 18 FE + XGBoost GPU` และ `Fine-tuned xlm-roberta-base GPU BF16`) |
 | `src/eval_edge_cases.py` | CLI ประเมินชุดทดสอบ 20 Weird Thai Edge Cases (`python -m src.eval_edge_cases [--hybrid]`) -> `experiments/edge_case_results.json` |
 | `src/eval_rag.py` | CLI ประเมินคุณภาพการค้นคืน FAISS RAG (`Hit@3` และ `MRR` บน 12 คำถามมาตรฐาน) -> `experiments/rag_eval_results.json` |
@@ -91,7 +92,8 @@ flowchart TB
 | `app.py` | CLI Launcher (`uvicorn`) รองรับ Auto-venv Delegation (`.venv`/`venv` ผ่าน `find_spec`), Proxy-bypassed Localhost Health Probe, `--host`, `--port`, `--no-browser`, `--reload` และเปิดเบราว์เซอร์อัตโนมัติ |
 | `web/index.html`, `styles.css`, `app.js` | Custom Web UI (Light/Dark mode, 3-stage SSE Stepper, `AbortController`, SSE `error` handling, auto-expand `#docs-details` เมื่อ Gemini ล้มเหลว, XSS-escaped Markdown, LocalStorage History) |
 | `PRESENTATION.html` | หน้า Interactive Showcase & Benchmark Presentation สำหรับนำเสนอโปรเจกต์ (เปิดได้ทั้งผ่าน `/presentation` และ `file://`) |
-| `tests/*.py` | ชุดทดสอบ Unit Tests (`test_preprocessing`: 5, `test_features`: 3, `test_classifier`: 6, `test_config_and_index`: 8, `test_emergency_contacts`: 3, `test_rag`: 10), API Tests (`test_api`: 15) และ Live Server SIT (`test_sit`: 8) — **รวม 58 tests จาก 8 ไฟล์** |
+| `dvc.yaml`, `.dvc/config`, `DATA_GOVERNANCE.md` | DVC 4-stage reproducible pipeline (`train_classifier`, `build_faiss_index`, `eval_rag`, `eval_edge_cases`) และสคริปต์ย้ายไฟล์ขนาดใหญ่ `scripts/migrate_to_dvc.ps1` |
+| `tests/*.py` | ชุดทดสอบ Unit Tests (`test_preprocessing`: 5, `test_features`: 3, `test_classifier`: 7, `test_config_and_index`: 8, `test_emergency_contacts`: 3, `test_hybrid_retriever`: 3, `test_rag`: 10), API Tests (`test_api`: 15) และ Live Server SIT (`test_sit`: 8) — **รวม 62 tests จาก 9 ไฟล์** |
 
 ---
 
@@ -192,11 +194,11 @@ sequenceDiagram
 | Logistic Regression | 20,000 | 0.8189 | 0.7251 | 0.8236 | 0.7328 | 0.8407 | 0.7522 |
 | **SVM (`LinearSVC`)** | **20,000** | **0.8311** | **0.7291** | **0.8447** | **0.7522** | **0.8457** | **0.7504** |
 
-**เปรียบเทียบ Baseline SVM vs. Feature-Engineered `LinearSVC` (`55,018` มิติ):**
+**เปรียบเทียบ Baseline SVM vs. Calibrated Feature-Engineered `LinearSVC` (`55,018` มิติ + `thai_natural_augmentation.tsv`):**
 - **Baseline SVM (TF-IDF Word 15k + Subword 30k):** Test Set Accuracy **`0.8440`**, Macro-F1 **`0.7479`**
-- **FE + `LinearSVC` (`src/features.py` 55,018 มิติ, 18/18 raw-text features — Production, `experiments/svm_evaluation.json`):**
-  - **Dev Set (`17,912` ข้อความ):** Accuracy **`84.99%` (`0.8499`)**, Macro-F1 **`0.7557`**
-  - **Test Set (`34,730` ข้อความ):** Accuracy **`84.75%` (`0.8475`)**, Macro-F1 **`0.7527`**
+- **Calibrated FE + `LinearSVC` (`CalibratedClassifierCV(method="sigmoid", cv=3)` + 190 natural Thai posts, `experiments/svm_evaluation.json`):**
+  - **Dev Set (`17,912` ข้อความ):** Accuracy **`86.32%` (`0.8632`)**, Macro-F1 **`0.7618`**, High F1 **`0.5400`**, ECE **`0.0359`**, Brier Score **`0.2030`**
+  - **Test Set (`34,730` ข้อความ):** Accuracy **`85.97%` (`0.8597`)**, Macro-F1 **`0.7561`**, High F1 **`0.5278`**, ECE **`0.0343`**, Brier Score **`0.2066`**
 
 #### 1.4 เวิร์กโฟลว์การทดสอบบน GPU (`src/benchmark_gpu.py` & `GPU_Model_Benchmark_Colab.ipynb`)
 เพื่อเปรียบเทียบโมเดล Classical ML + Feature Engineering กับโมเดล Deep Learning / Gradient Boosting ขนาดใหญ่ ทีมได้สร้างสคริปต์ `src/benchmark_gpu.py` และ Notebook `GPU_Model_Benchmark_Colab.ipynb` สำหรับรันบน **Google Colab GPU (T4 / L4 / A100)** โดยแบ่งเป็น 2 การทดลอง:
@@ -212,9 +214,10 @@ sequenceDiagram
    - ข้อความทั้งหมดผ่าน `repair_thai_pdf_text()` เพื่อแปลงรหัส **Thai PUA (`\uf700`–`\uf71a`)** จากฟอนต์ไทยรุ่นเก่า, ทำ `unicodedata.normalize("NFKC", ...)`, และซ่อมสระอำ (`\ufffdา`, `\u0e4dา`) ให้เป็นข้อความภาษาไทยมาตรฐาน
 2. **การตัดแบ่งเนื้อหา (Chunking):**
    - ใช้ `RecursiveCharacterTextSplitter(chunk_size=600, chunk_overlap=80, separators=["\n\n", "\n", " ", ""])`
-3. **Embedding & Vector Search:**
-   - โมเดลแปลงเวกเตอร์: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (รองรับการจับคู่ความหมายข้ามภาษาทั้งไทยและอังกฤษ)
-   - จัดเก็บใน `FAISS` (`faiss_disaster_index/`) และค้นคืน Top-`k` (`DEFAULT_TOP_K = 3`, ปรับได้ `1..10`) — ผลการประเมินเชิงปริมาณด้วย `src/eval_rag.py` (12 คำถาม 2 ภาษา, `k=3`, `experiments/rag_eval_results.json`) ได้ **`Hit@3 = 66.67%` (`0.6667`)** และ **`MRR = 0.5000`**
+3. **Embedding & Hybrid Vector Search (`src/hybrid_retriever.py`):**
+   - โมเดลแปลงเวกเตอร์: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` จัดเก็บใน `FAISS` (`faiss_disaster_index/`: **`716` chunks, `0` `\ufffd` chars**, ระบุ `disaster_type` metadata ครบทั้ง `earthquake`, `fire`, `flood`, `general`)
+   - **Hybrid Retrieval (`HybridManualRetriever`):** ผสาน Dense FAISS (`k_dense = max(20, k*6)`) กับ Pure-Python Bilingual **BM25** (`k_bm25 = max(20, k*6)`) ด้วย **Reciprocal Rank Fusion (RRF, `k_rrf = 60`)** + **Disaster-Type Metadata Boost (`1.6x`)** เมื่อ `detect_disaster_type(query)` ตรงกับประเภทคู่มือ และรองรับ **Optional Cross-Encoder Reranker** (`BAAI/bge-reranker-v2-m3` เมื่อ `ENABLE_RERANKER=1`)
+   - ผลการประเมินด้วย `src/eval_rag.py` (12 คำถาม 2 ภาษา, `k=3`, `experiments/rag_eval_results.json`) ได้ **`Hit@3 = 91.67%` (`0.9167`, 11/12)** และ **`MRR = 0.9167`** (เพิ่มขึ้นจาก Dense-only `0.6667` / `0.5000`)
    - **Lazy Background Warmup & Thread-Safe Single Load:** ใน `src/server.py` (lifespan) เรียก `advisor.warmup_async()` เพื่อโหลดโมเดล Embedding และ FAISS ใน Background Thread ทำให้เซิร์ฟเวอร์เปิดพร้อมรับ Request ได้ทันทีภายใน < 1 วินาที (สามารถข้ามได้ด้วย `DISABLE_FAISS_WARMUP=1` สำหรับการทดสอบ) และ `ensure_index_loaded()` ใช้ `self._index_load_lock` แยกต่างหากเพื่อป้องกันการโหลดดัชนีซ้ำซ้อนเมื่อมี Request เข้ามาพร้อมกัน
 
 ---
@@ -239,15 +242,16 @@ sequenceDiagram
 
 ## 5. การทดสอบและประกันคุณภาพ (Testing Strategy — Unit, API, SIT & Eval)
 
-ระบบมีชุดทดสอบอัตโนมัติใน `tests/` **รวมทั้งหมด 58 tests จาก 8 ไฟล์ทดสอบ** (ตัวรันหลักคือ `.\run.bat --test`, `.\run.ps1 -Test` หรือ `python -W error -m unittest discover -s tests -v`; และสามารถรันด้วย `python -m pytest -v tests` เป็นทางเลือกหากติดตั้ง `pytest` เพิ่มเติม — ทั้งนี้ไม่ได้ติดตั้ง `pytest` ใน `venv\` โดยค่าเริ่มต้น) รวมถึงสคริปต์ประเมินผลเชิงวิชาการใน `src/`:
+ระบบมีชุดทดสอบอัตโนมัติใน `tests/` **รวมทั้งหมด 62 tests จาก 9 ไฟล์ทดสอบ** (ตัวรันหลักคือ `.\run.bat --test`, `.\run.ps1 -Test` หรือ `python -W error -m unittest discover -s tests -v`; และสามารถรันด้วย `python -m pytest -v tests` เป็นทางเลือกหากติดตั้ง `pytest` เพิ่มเติม — ทั้งนี้ไม่ได้ติดตั้ง `pytest` ใน `venv\` โดยค่าเริ่มต้น) รวมถึงสคริปต์ประเมินผลเชิงวิชาการใน `src/` และ DVC pipeline (`dvc.yaml`, `DATA_GOVERNANCE.md`):
 
 | ไฟล์ทดสอบ | จำนวน | ขอบเขตการทดสอบ |
 | :--- | :---: | :--- |
 | `tests/test_preprocessing.py` | 5 | ทดสอบ `clean_text` (URL, `@mentions`, คงคำ `#hashtag` ทั้ง EN/TH เช่น `#น้ำท่วม`, ช่องว่าง, `None`/`NaN`) และ `map_severity` (11 คลาส -> 4 ระดับ, ยก `ValueError` เมื่อเจอค่าว่าง/ไม่รู้จัก) |
 | `tests/test_features.py` | 3 | ทดสอบ `DisasterFeatureExtractor` บน raw text (ยืนยัน `excl_count > 0`, `quest_count > 0`, `upper_ratio > 0`, `hashtag_count > 0`, `net_critical` ลดลงเมื่อเจอ negation/metaphor) และ `build_feature_union()` (`preprocessor=clean_text` ใน TF-IDF) |
-| `tests/test_classifier.py` | 6 | ทดสอบการโหลด `.joblib` โดย **ต้องไม่มี Warning** (`scikit-learn==1.7.2`), ความถูกต้องของการทำนาย EN/TH, `probabilities`, การตรวจจับ OOV (`matched_features`, `low_confidence`), `FileNotFoundError`, `ValueError` และตรวจสอบ regression บน production `.joblib` (`_uses_raw_text_preprocessor() == True` + raw-text features `> 0`) |
+| `tests/test_classifier.py` | 7 | ทดสอบการโหลด `.joblib` โดย **ต้องไม่มี Warning** (`scikit-learn==1.7.2`), `CalibratedClassifierCV` (`predict_proba` sum ~1.0), ความถูกต้องของการทำนาย EN/TH, การตรวจจับ OOV (`matched_features`, `low_confidence`), `FileNotFoundError`, `ValueError` และตรวจสอบ regression บน production `.joblib` (`_uses_raw_text_preprocessor() == True`) |
 | `tests/test_config_and_index.py` | 8 | ทดสอบค่าคงที่ใน `src/config.py` (`DEFAULT_GEMINI_MODEL`, `get_default_gemini_model`, `FALLBACK_GEMINI_MODELS`, `MAX_TEXT_LENGTH`), `load_env()`, `resolve_embedding_model_path()`, `repair_thai_pdf_text()`, `is_readable_text()`, OCR model fallback และ `allow_partial=False` OCR-failure guard (ไม่เขียนทับ `output_dir`) |
 | `tests/test_emergency_contacts.py` | 3 | ทดสอบ `get_emergency_contacts()` และ `get_emergency_contacts_list()` ว่าคืนเบอร์ฉุกเฉิน 4 หมายเลขสำหรับ `Critical`/`High` และคืนค่าว่างสำหรับ `Medium`/`Low` |
+| `tests/test_hybrid_retriever.py` | 3 | ทดสอบ `infer_doc_disaster_type()`, `detect_disaster_type()`, การผสาน BM25 + Dense FAISS ด้วย RRF และ Disaster-Type Metadata Boost |
 | `tests/test_rag.py` | 10 | ทดสอบ `_parse_gemini_json()`, `<user_post>` prompt isolation & case-insensitive tag neutralization, thread-safe `404` fallback ผ่าน `self._llms`, `429` fast-fail, fast-fail บน auth/bad-request (`400`/`401`/`403`/`API_KEY_INVALID`), final-`404` exhaustion, network/DNS/timeout errors, placeholder/`api_key=""` normalization และ concurrent `ensure_index_loaded()` |
 | `tests/test_api.py` | 15 | ทดสอบ FastAPI `TestClient` ทุก Endpoint (`/`, `/api/health`, `/api/examples`, `/api/classify`, `/api/analyze`, `/api/analyze/stream`) รวมถึง SSE degraded stream, Semantic Override, Plain-text Fallback, Validation (`>5000` chars, `k` นอกช่วง `1..10`), placeholder/empty key `/api/health`, offline/missing-key SSE fallback และ SSE `stage: "error"` event |
 | `tests/test_sit.py` | 8 | **System Integration Tests (SIT-01 ถึง SIT-08):** เปิด Live Server จริงด้วย `app.py` ผ่าน Subprocess เพื่อทดสอบ Readiness, Static Assets, Bilingual HTTP Classification, Validation, Examples Sweep, Graceful Degradation, SSE Streaming Events (`svm` -> `faiss` -> `done`) และ Concurrent Requests (8 Threads พร้อมกัน) |

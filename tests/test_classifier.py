@@ -1,6 +1,8 @@
 import unittest
 import warnings
 
+from sklearn.calibration import CalibratedClassifierCV
+
 from src.classifier import DisasterSeverityClassifier
 from src.features import DisasterFeatureExtractor
 from src.preprocessing import clean_text
@@ -22,6 +24,10 @@ class TestDisasterSeverityClassifier(unittest.TestCase):
             [],
             f"Expected zero warnings when loading joblib artifacts, got: {self.load_warnings}",
         )
+
+    def test_model_uses_calibrated_classifier_cv(self):
+        self.assertIsInstance(self.classifier.model, CalibratedClassifierCV)
+        self.assertTrue(hasattr(self.classifier.model, "predict_proba"))
 
     def test_predict_english_and_thai_posts(self):
         samples = [

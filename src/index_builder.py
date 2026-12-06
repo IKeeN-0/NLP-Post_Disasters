@@ -18,6 +18,7 @@ try:
         load_env,
         load_huggingface_embeddings,
     )
+    from src.hybrid_retriever import infer_doc_disaster_type
 except ImportError:  # pragma: no cover - direct script execution fallback
     from config import (
         DEFAULT_EMBEDDING_MODEL,
@@ -29,6 +30,7 @@ except ImportError:  # pragma: no cover - direct script execution fallback
         load_env,
         load_huggingface_embeddings,
     )
+    from hybrid_retriever import infer_doc_disaster_type
 
 logger = logging.getLogger(__name__)
 
@@ -117,11 +119,36 @@ def extract_pdf_with_gemini_ocr(pdf_path: Path) -> list:
     return []
 
 
+def _load_existing_docs_by_source(output_dir: Path, embeddings) -> dict[str, list]:
+    """Load existing docstore Documents grouped by basename(source) for offline OCR preservation."""
+    if not (output_dir / "index.faiss").is_file() or not (output_dir / "index.pkl").is_file():
+        return {}
+    try:
+        from langchain_community.vectorstores import FAISS
+
+        existing_db = FAISS.load_local(
+            str(output_dir),
+            embeddings,
+            allow_dangerous_deserialization=True,
+        )
+        docstore_dict = getattr(getattr(existing_db, "docstore", None), "_dict", {})
+        grouped: dict[str, list] = {}
+        for doc in docstore_dict.values():
+            src_name = Path(str((doc.metadata or {}).get("source", ""))).name
+            if src_name:
+                grouped.setdefault(src_name, []).append(doc)
+        return grouped
+    except Exception as exc:
+        logger.warning("Could not load existing FAISS index for OCR preservation: %s", exc)
+        return {}
+
+
 def build_faiss_index(
     manuals_dir: Path = MANUALS_DIR,
     output_dir: Path = FAISS_INDEX_DIR,
     embedding_model: str = DEFAULT_EMBEDDING_MODEL,
     allow_partial: bool = False,
+    preserve_existing_ocr: bool = True,
 ) -> int:
     """Load PDFs from manuals_dir, repair Thai text, split into chunks, and save FAISS index."""
     from langchain_community.document_loaders import PyPDFLoader
@@ -135,9 +162,18 @@ def build_faiss_index(
     if not pdf_files:
         raise FileNotFoundError(f"No PDF files found in {manuals_dir}")
 
+    embeddings = load_huggingface_embeddings(embedding_model)
+    existing_by_source = (
+        _load_existing_docs_by_source(output_dir, embeddings)
+        if preserve_existing_ocr
+        else {}
+    )
+
     documents = []
+    preserved_chunks = []
     failed_pdfs: list[str] = []
     for pdf_file in pdf_files:
+        dtype = infer_doc_disaster_type(pdf_file.name)
         try:
             raw_docs = PyPDFLoader(str(pdf_file)).load()
             valid_docs = []
@@ -145,17 +181,36 @@ def build_faiss_index(
                 fixed = repair_thai_pdf_text(doc.page_content)
                 if is_readable_text(fixed):
                     doc.page_content = fixed
+                    doc.metadata = {**(doc.metadata or {}), "disaster_type": dtype}
                     valid_docs.append(doc)
 
             if valid_docs and len(valid_docs) >= len(raw_docs) * 0.3:
                 documents.extend(valid_docs)
-                logger.info("Loaded %s (%d/%d pages)", pdf_file.name, len(valid_docs), len(raw_docs))
+                logger.info("Loaded %s (%d/%d pages, type=%s)", pdf_file.name, len(valid_docs), len(raw_docs), dtype)
             else:
                 logger.info("Running Gemini OCR fallback for scanned PDF: %s", pdf_file.name)
                 ocr_docs = extract_pdf_with_gemini_ocr(pdf_file)
                 if ocr_docs:
+                    for doc in ocr_docs:
+                        doc.metadata = {**(doc.metadata or {}), "disaster_type": dtype}
                     documents.extend(ocr_docs)
-                    logger.info("Loaded %s via Gemini OCR (%d document(s))", pdf_file.name, len(ocr_docs))
+                    logger.info("Loaded %s via Gemini OCR (%d document(s), type=%s)", pdf_file.name, len(ocr_docs), dtype)
+                elif pdf_file.name in existing_by_source:
+                    from langchain_core.documents import Document
+
+                    for doc in existing_by_source[pdf_file.name]:
+                        preserved_chunks.append(
+                            Document(
+                                page_content=repair_thai_pdf_text(doc.page_content),
+                                metadata={**(doc.metadata or {}), "disaster_type": dtype},
+                            )
+                        )
+                    logger.info(
+                        "Preserved %d existing OCR chunk(s) for %s (type=%s)",
+                        len(existing_by_source[pdf_file.name]),
+                        pdf_file.name,
+                        dtype,
+                    )
                 else:
                     failed_pdfs.append(pdf_file.name)
                     logger.error(
@@ -166,7 +221,7 @@ def build_faiss_index(
             failed_pdfs.append(pdf_file.name)
             logger.error("Failed processing %s: %s", pdf_file.name, exc)
 
-    if not documents:
+    if not documents and not preserved_chunks:
         raise RuntimeError("No readable manual documents extracted; FAISS index was not built.")
 
     if failed_pdfs and not allow_partial:
@@ -187,10 +242,18 @@ def build_faiss_index(
         chunk_overlap=80,
         separators=["\n\n", "\n", " ", ""],
     )
-    chunks = splitter.split_documents(documents)
-    logger.info("Split %d documents into %d chunks.", len(documents), len(chunks))
+    chunks = splitter.split_documents(documents) if documents else []
+    chunks.extend(preserved_chunks)
+    for chunk in chunks:
+        chunk.page_content = repair_thai_pdf_text(chunk.page_content)
+        src_name = Path(str((chunk.metadata or {}).get("source", ""))).name
+        chunk.metadata = {
+            **(chunk.metadata or {}),
+            "disaster_type": infer_doc_disaster_type(src_name),
+        }
 
-    embeddings = load_huggingface_embeddings(embedding_model)
+    logger.info("Prepared %d total chunks (including %d preserved OCR chunks).", len(chunks), len(preserved_chunks))
+
     vector_db = FAISS.from_documents(chunks, embeddings)
     vector_db.save_local(str(output_dir))
     logger.info("Saved FAISS index (%d chunks) to %s", len(chunks), output_dir)
@@ -208,11 +271,17 @@ def main() -> None:
         action="store_true",
         help="Allow saving a partial FAISS index even if some PDFs fail extraction/OCR.",
     )
+    parser.add_argument(
+        "--no-preserve-existing-ocr",
+        action="store_true",
+        help="Do not fall back to existing OCR chunks if Gemini OCR is unavailable.",
+    )
     args = parser.parse_args()
     build_faiss_index(
         manuals_dir=args.manuals_dir,
         output_dir=args.output_dir,
         allow_partial=args.allow_partial,
+        preserve_existing_ocr=not args.no_preserve_existing_ocr,
     )
 
 

@@ -983,19 +983,19 @@
         <div class="kpi-grid" aria-label="ตัวเลขสำคัญของระบบ">
           <div class="kpi-tile">
             <div class="kpi-value">175,112</div>
-            <div class="kpi-label">ข้อความ 2 ภาษา EN+TH<br />(122,470 / 17,912 / 34,730)</div>
+            <div class="kpi-label">ข้อความ 2 ภาษา EN+TH<br />(+190 Thai Natural Aug.)</div>
           </div>
           <div class="kpi-tile">
-            <div class="kpi-value">0.8475 / 0.7527</div>
-            <div class="kpi-label">FE + SVM Test Acc / Macro-F1<br />(Dev 0.8499 / 0.7557)</div>
+            <div class="kpi-value">0.8597 / 0.7561</div>
+            <div class="kpi-label">Calibrated FE+SVM Test Acc/F1<br />(Dev 0.8632/0.7618 · ECE 0.0343)</div>
           </div>
           <div class="kpi-tile">
-            <div class="kpi-value">10/20 (50.0%)</div>
-            <div class="kpi-label">20 Weird Thai Edge Cases (SVM)<br />(RAG Hit@3 66.67% · MRR 0.5000)</div>
+            <div class="kpi-value">91.67% / 0.9167</div>
+            <div class="kpi-label">Hybrid RAG Hit@3 &amp; MRR<br />(716 chunks · 0 \ufffd · Edge 10/20→18/20)</div>
           </div>
           <div class="kpi-tile">
-            <div class="kpi-value">58 / 58 Pass</div>
-            <div class="kpi-label">Unit, API &amp; Live SIT (8 Files)<br />(55,018 dims · SIT-01–SIT-08)</div>
+            <div class="kpi-value">62 / 62 Pass</div>
+            <div class="kpi-label">Unit, API &amp; Live SIT (9 Files)<br />(55,018 dims · DVC Ready)</div>
           </div>
         </div>
       </header>
@@ -1123,8 +1123,8 @@
             <line x1="232" y1="136" x2="232" y2="148" class="svg-arrow" marker-end="url(#arrow-solid)" />
 
             <rect x="34" y="150" width="396" height="36" rx="7" class="svg-node" />
-            <text x="232" y="166" text-anchor="middle" class="svg-text-title">FeatureUnion (55,018 dims) + LinearSVC</text>
-            <text x="232" y="180" text-anchor="middle" class="svg-text-sub">Word 20k + Subword 35k + 18 Engineered · balanced</text>
+            <text x="232" y="166" text-anchor="middle" class="svg-text-title">FeatureUnion (55,018 dims) + Calibrated LinearSVC</text>
+            <text x="232" y="180" text-anchor="middle" class="svg-text-sub">Word 20k + Subword 35k + 18 FE · Platt cv=3 · +190 Thai Aug.</text>
 
             <line x1="232" y1="186" x2="232" y2="210" class="svg-arrow" marker-end="url(#arrow-solid)" />
 
@@ -1187,8 +1187,8 @@
 
             <!-- Stage 2: FAISS -->
             <rect x="412" y="418" width="214" height="52" rx="8" class="svg-node" />
-            <text x="519" y="439" text-anchor="middle" class="svg-text-title">Stage 2: FAISS Search (k=3)</text>
-            <text x="519" y="456" text-anchor="middle" class="svg-text-sub">src/rag.py · Top-k manual chunks</text>
+            <text x="519" y="439" text-anchor="middle" class="svg-text-title">Stage 2: Hybrid BM25 + FAISS</text>
+            <text x="519" y="456" text-anchor="middle" class="svg-text-sub">RRF + 1.6x Boost · Hit@3 91.67%</text>
 
             <!-- Stage 3: Gemini -->
             <rect x="668" y="418" width="220" height="52" rx="8" class="svg-node-low" />
@@ -1244,19 +1244,23 @@
               </tr>
               <tr>
                 <td><code>src/train.py</code></td>
-                <td>CLI สำหรับฝึกสอน <code>FeatureUnion</code> + <code>LinearSVC</code> (<code>python -m src.train --train</code>), ประเมิน Dev/Test, บันทึก <code>.joblib</code> และส่งออก 4×4 <code>confusion_matrix</code> ลง <code>experiments/svm_evaluation.json</code></td>
+                <td>CLI สำหรับฝึกสอน <code>FeatureUnion</code> + <code>CalibratedClassifierCV(LinearSVC, method="sigmoid", cv=3)</code> พร้อม <code>--augment-thai</code> (<code>Dataset/thai_natural_augmentation.tsv</code>, 190 แถว), ประเมิน Dev/Test, Brier/ECE และส่งออก 4×4 <code>confusion_matrix</code> ลง <code>experiments/svm_evaluation.json</code></td>
               </tr>
               <tr>
                 <td><code>src/classifier.py</code></td>
-                <td><code>DisasterSeverityClassifier</code> โหลด <code>.joblib</code> (ตรวจจับ Legacy/Raw-text preprocessor อัตโนมัติ), คำนวณ <code>_softmax()</code> และตรวจจับ OOV (<code>matched_features</code>, <code>low_confidence</code>)</td>
+                <td><code>DisasterSeverityClassifier</code> โหลด <code>.joblib</code> (รองรับ <code>CalibratedClassifierCV</code> <code>predict_proba</code> + Legacy fallback), และตรวจจับ OOV (<code>matched_features</code>, <code>low_confidence</code>)</td>
+              </tr>
+              <tr>
+                <td><code>src/hybrid_retriever.py</code></td>
+                <td><code>HybridManualRetriever</code> ผสาน Dense FAISS + Bilingual BM25 ด้วย RRF (<code>k_rrf=60</code>), <code>infer_doc_disaster_type()</code> / <code>detect_disaster_type()</code> Disaster-Type Metadata Boost (<code>1.6x</code>) และ Optional Cross-Encoder (<code>BAAI/bge-reranker-v2-m3</code>)</td>
               </tr>
               <tr>
                 <td><code>src/index_builder.py</code></td>
-                <td>CLI สร้างฐานข้อมูล FAISS (<code>python -m src.index_builder [--allow-partial]</code>), <code>repair_thai_pdf_text()</code>, <code>is_readable_text()</code>, <code>extract_pdf_with_gemini_ocr()</code> (ใช้ <code>get_default_gemini_model()</code> + <code>FALLBACK_GEMINI_MODELS</code> และป้องกันเขียนทับดัชนีเมื่อ OCR ล้มเหลว)</td>
+                <td>CLI สร้างฐานข้อมูล FAISS (<code>python -m src.index_builder [--preserve-existing-ocr] [--allow-partial]</code>), แนบ <code>disaster_type</code> metadata, <code>repair_thai_pdf_text()</code> (<code>716</code> chunks, <code>0</code> <code>\ufffd</code>), <code>is_readable_text()</code> และ <code>extract_pdf_with_gemini_ocr()</code></td>
               </tr>
               <tr>
                 <td><code>src/rag.py</code></td>
-                <td><code>DisasterAdvisor</code> รวม SVM + Lazy Background FAISS Warmup (<code>_index_load_lock</code>) + Thread-safe <code>_llms</code> Cache + <code>&lt;user_post&gt;</code> Prompt-Injection Isolation + Hybrid Gemini Verifier (Fast-fail auth/network/timeout/429/final-404 + placeholder key normalization) + <code>analyze_stream()</code></td>
+                <td><code>DisasterAdvisor</code> รวม Calibrated SVM + Hybrid RAG (<code>HybridManualRetriever</code>) + Lazy Background FAISS Warmup (<code>_index_load_lock</code>) + Thread-safe <code>_llms</code> Cache + <code>&lt;user_post&gt;</code> Prompt-Injection Isolation + Hybrid Gemini Verifier + <code>analyze_stream()</code></td>
               </tr>
               <tr>
                 <td><code>src/eval_edge_cases.py</code></td>
@@ -1295,8 +1299,12 @@
                 <td>Interactive Product Showcase &amp; Technical Report แบบ Standalone (เปิดตรงจาก <code>file://</code> หรือผ่าน <code>GET /presentation</code> พร้อม Live SSE Demo, ผล Benchmark และ Confusion Matrix)</td>
               </tr>
               <tr>
+                <td><code>dvc.yaml</code>, <code>DATA_GOVERNANCE.md</code>, <code>scripts/migrate_to_dvc.ps1</code></td>
+                <td>DVC 4-Stage Pipeline (<code>train_classifier</code>, <code>build_faiss_index</code>, <code>eval_rag</code>, <code>eval_edge_cases</code>), <code>.dvc/config</code> และคู่มือ/สคริปต์ย้ายไฟล์ขนาดใหญ่ (~502 MB) ไปยัง S3/GCS/GDrive พร้อมตรวจ SHA-256</td>
+              </tr>
+              <tr>
                 <td><code>tests/*.py</code></td>
-                <td>ชุดทดสอบ Unit Tests, API Tests และ Live Server System Integration Tests (รวม <code>58</code> tests จาก 8 ไฟล์)</td>
+                <td>ชุดทดสอบ Unit Tests, API Tests และ Live Server System Integration Tests (รวม <code>62</code> tests จาก 9 ไฟล์)</td>
               </tr>
             </tbody>
           </table>
@@ -1489,11 +1497,11 @@
             </ul>
           </div>
 
-          <h4 class="mini-heading">1.2 โมเดล <code>LinearSVC</code>, Softmax และการตรวจจับ OOV (<code>src/train.py</code> &amp; <code>src/classifier.py</code>)</h4>
+          <h4 class="mini-heading">1.2 โมเดล <code>CalibratedClassifierCV(LinearSVC)</code>, Platt Scaling และการตรวจจับ OOV (<code>src/train.py</code> &amp; <code>src/classifier.py</code>)</h4>
           <ul>
-            <li><strong>Hyperparameters ของ <code>LinearSVC</code>:</strong> <code>dual="auto"</code>, <code>max_iter=2000</code>, <code>tol=1e-4</code>, <code>class_weight="balanced"</code> (สำคัญมาก เพราะ CrisisBench มี Class Imbalance สูงถึง ~100:1 จึงต้องถ่วงน้ำหนักให้คลาสที่มีข้อมูลน้อยอย่าง <code>Critical</code> และ <code>High</code>), <code>random_state=42</code></li>
-            <li><strong>เหตุผลที่เลือก <code>LinearSVC</code>:</strong> ข้อมูล TF-IDF เป็น High-Dimensional Sparse Vector (<code>55,018</code> มิติ) ซึ่ง Linear SVM หาเส้นแบ่ง Hyperplane ได้แม่นยำและเร็วกว่าโมเดล Tree-based (เช่น Random Forest) อย่างชัดเจน</li>
-            <li><strong>การคำนวณ <code>probabilities</code> และ <code>low_confidence</code> (<code>src/classifier.py</code>):</strong> แปลง <code>decision_function(features)[0]</code> ผ่าน <code>_softmax()</code> (<code>exp(v - max_score) / sum</code>) พร้อมนับ <code>matched_features</code> (<code>word</code>, <code>subword</code>, <code>total</code>) และคำนวณธง <code>low_confidence = (matched_total &lt; 15) or (matched_word == 0) or (top_prob &lt; 0.55)</code> เพื่อแจ้งเตือนกรณีข้อความอยู่นอกชุดข้อมูลฝึก (OOV)</li>
+            <li><strong>Hyperparameters ของ <code>LinearSVC</code> + Calibration:</strong> <code>LinearSVC(dual="auto", max_iter=2000, tol=1e-4, class_weight="balanced", random_state=42)</code> ห่อด้วย <code>CalibratedClassifierCV(method="sigmoid", cv=3)</code> (Platt Scaling) และเสริมชุดฝึกด้วยโพสต์ภาษาไทยธรรมชาติ <strong>190 แถว</strong> (<code>Dataset/thai_natural_augmentation.tsv</code>, 0 overlap กับ Dev/Test/20 Edge Cases)</li>
+            <li><strong>เหตุผลที่เลือก Calibrated <code>LinearSVC</code>:</strong> ข้อมูล TF-IDF เป็น High-Dimensional Sparse Vector (<code>55,018</code> มิติ) ซึ่ง Linear SVM หาเส้นแบ่ง Hyperplane ได้เร็ว ~2 ms และ Platt Scaling ทำให้ <code>predict_proba()</code> สอบเทียบได้แม่นยำจริง (Test <strong><code>ECE = 0.0343</code></strong>, <strong><code>Brier = 0.2066</code></strong>; Dev <code>ECE = 0.0359</code>, <code>Brier = 0.2030</code>)</li>
+            <li><strong>การตรวจจับ OOV (<code>src/classifier.py</code>):</strong> นับ <code>matched_features</code> (<code>word</code>, <code>subword</code>, <code>total</code>) และคำนวณธง <code>low_confidence = (matched_total &lt; 15) or (matched_word == 0) or (top_prob &lt; 0.55)</code> เพื่อแจ้งเตือนกรณีข้อความอยู่นอกชุดข้อมูลฝึก (OOV)</li>
           </ul>
 
           <h4 class="mini-heading">1.3 การปรับจูนพารามิเตอร์และผลเปรียบเทียบ (Baseline vs. Feature Engineering)</h4>
@@ -1573,7 +1581,7 @@
           </div>
 
           <div class="callout">
-            <div class="callout-title">เปรียบเทียบ Baseline SVM vs. Feature-Engineered <code>LinearSVC</code> (<code>55,018</code> มิติ — Production)</div>
+            <div class="callout-title">เปรียบเทียบ Baseline SVM vs. Calibrated Feature-Engineered <code>LinearSVC</code> (<code>55,018</code> มิติ — <code>experiments/svm_evaluation.json</code>)</div>
             <div class="table-wrap" style="margin: 10px 0 0;">
               <table>
                 <thead>
@@ -1582,6 +1590,8 @@
                     <th class="num">จำนวนข้อความ</th>
                     <th class="num">Accuracy</th>
                     <th class="num">Macro-F1</th>
+                    <th class="num">High F1</th>
+                    <th class="num">ECE / Brier</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1590,18 +1600,24 @@
                     <td class="num">34,730</td>
                     <td class="num">0.8440</td>
                     <td class="num">0.7479</td>
+                    <td class="num">—</td>
+                    <td class="num">—</td>
                   </tr>
                   <tr>
-                    <td>FE + <code>LinearSVC</code> (<code>src/features.py</code> 55,018 dims, 18/18 raw-text features) — Dev Set</td>
+                    <td>Calibrated FE + <code>LinearSVC</code> (+190 Thai Aug., Platt <code>cv=3</code>) — Dev Set</td>
                     <td class="num">17,912</td>
-                    <td class="num">0.8499</td>
-                    <td class="num">0.7557</td>
+                    <td class="num">0.8632</td>
+                    <td class="num">0.7618</td>
+                    <td class="num">0.5400</td>
+                    <td class="num">0.0359 / 0.2030</td>
                   </tr>
                   <tr class="row-highlight">
-                    <td>FE + <code>LinearSVC</code> (<code>src/features.py</code> 55,018 dims — Production) — Test Set</td>
+                    <td>Calibrated FE + <code>LinearSVC</code> (Production) — Test Set</td>
                     <td class="num">34,730</td>
-                    <td class="num">0.8475</td>
-                    <td class="num">0.7527</td>
+                    <td class="num">0.8597</td>
+                    <td class="num">0.7561</td>
+                    <td class="num">0.5278</td>
+                    <td class="num">0.0343 / 0.2066</td>
                   </tr>
                 </tbody>
               </table>
@@ -1651,10 +1667,11 @@
               ใช้ <code>RecursiveCharacterTextSplitter(chunk_size=600, chunk_overlap=80, separators=["\n\n", "\n", " ", ""])</code>
             </li>
             <li>
-              <strong>Embedding &amp; Vector Search:</strong>
+              <strong>Hybrid Retrieval (BM25 + Dense FAISS RRF + Metadata Boost + Optional Reranker — <code>src/hybrid_retriever.py</code>):</strong>
               <ul>
-                <li>โมเดลแปลงเวกเตอร์: <code>sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2</code> (รองรับการจับคู่ความหมายข้ามภาษาทั้งไทยและอังกฤษ)</li>
-                <li>จัดเก็บใน <code>FAISS</code> (<code>faiss_disaster_index/</code>) และค้นคืน Top-<code>k</code> (<code>DEFAULT_TOP_K = 3</code>, ปรับได้ <code>1..10</code>) — ผลประเมินด้วย <code>src/eval_rag.py</code> (12 คำถาม 2 ภาษา, <code>k=3</code>, <code>experiments/rag_eval_results.json</code>) ได้ <strong><code>Hit@3 = 66.67%</code> (<code>0.6667</code>)</strong> และ <strong><code>MRR = 0.5000</code></strong></li>
+                <li>โมเดลแปลงเวกเตอร์: <code>sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2</code> จัดเก็บใน <code>FAISS</code> (<code>faiss_disaster_index/</code>: <strong><code>716</code> chunks, <code>0</code> อักขระ <code>\ufffd</code></strong> พร้อม Metadata <code>disaster_type</code> ครบ 4 กลุ่ม: <code>flood</code>, <code>earthquake</code>, <code>fire</code>, <code>general</code>)</li>
+                <li>ผสาน Dense FAISS Search + Bilingual BM25 (EN words + Thai 3–5 char n-grams) ด้วย <strong>Reciprocal Rank Fusion (<code>k_rrf=60</code>)</strong> พร้อม <strong>Disaster-Type Metadata Boost (<code>1.6x</code>)</strong> และรองรับ Optional Cross-Encoder (<code>BAAI/bge-reranker-v2-m3</code> เมื่อตั้งค่า <code>ENABLE_RERANKER=1</code>)</li>
+                <li>ผลประเมินด้วย <code>src/eval_rag.py</code> (12 คำถาม 2 ภาษา, <code>k=3</code>, <code>experiments/rag_eval_results.json</code>) พุ่งขึ้นจาก <code>0.6667</code> / <code>0.5000</code> เป็น <strong><code>Hit@3 = 91.67%</code> (<code>0.9167</code>, 11/12)</strong> และ <strong><code>MRR = 0.9167</code></strong></li>
                 <li><strong>Lazy Background Warmup &amp; Thread-Safe Single Load:</strong> ใน <code>src/server.py</code> (lifespan) เรียก <code>advisor.warmup_async()</code> เพื่อโหลดโมเดล Embedding และ FAISS ใน Background Thread ทำให้เซิร์ฟเวอร์เปิดพร้อมรับ Request ได้ทันทีภายใน &lt; 1 วินาที (สามารถข้ามได้ด้วย <code>DISABLE_FAISS_WARMUP=1</code> สำหรับการทดสอบ) และ <code>ensure_index_loaded()</code> ใช้ <code>self._index_load_lock</code> แยกต่างหากเพื่อป้องกันการโหลดดัชนีซ้ำซ้อนเมื่อมี Request เข้ามาพร้อมกัน</li>
               </ul>
             </li>
@@ -1726,7 +1743,7 @@
       <section id="sec-testing" class="card doc-section">
         <h2 class="sec-heading"><span class="sec-num">05</span>การทดสอบและประกันคุณภาพ (Testing Strategy — Unit, API &amp; Live SIT)</h2>
         <p>
-          ระบบมีชุดทดสอบอัตโนมัติรวม <strong>58 Test Cases จาก 8 ไฟล์ทดสอบ</strong> ครอบคลุมตั้งแต่ระดับฟังก์ชันย่อยไปจนถึง Live Server Integration
+          ระบบมีชุดทดสอบอัตโนมัติรวม <strong>62 Test Cases จาก 9 ไฟล์ทดสอบ</strong> ครอบคลุมตั้งแต่ระดับฟังก์ชันย่อยไปจนถึง Live Server Integration
           ตัวรันหลักคือ <code>run.bat --test</code> / <code>.\run.ps1 -Test</code> (รองรับ <code>.venv</code> → <code>venv</code> fallback) หรือ <code>python -W error -m unittest discover -s tests -v</code>
           และสามารถรันด้วย <code>python -m pytest -v tests</code> เป็นทางเลือกเพิ่มเติมหากติดตั้ง <code>pytest</code> (ไม่ได้ติดตั้งใน <code>venv\</code> โดยค่าเริ่มต้น):
         </p>
@@ -1753,8 +1770,13 @@
               </tr>
               <tr>
                 <td><code>tests/test_classifier.py</code></td>
-                <td class="num">6</td>
-                <td>ทดสอบการโหลด <code>.joblib</code> โดย <strong>ต้องไม่มี Warning</strong> (<code>scikit-learn==1.7.2</code>), ความถูกต้องของการทำนาย EN/TH, <code>probabilities</code>, การตรวจจับ OOV (<code>matched_features</code>, <code>low_confidence</code>), <code>FileNotFoundError</code>, <code>ValueError</code> และ regression check บน production <code>.joblib</code> (<code>_uses_raw_text_preprocessor() == True</code> และ raw-text features <code>&gt; 0</code>)</td>
+                <td class="num">7</td>
+                <td>ทดสอบการโหลด <code>.joblib</code> โดย <strong>ต้องไม่มี Warning</strong> (<code>scikit-learn==1.7.2</code>), <code>CalibratedClassifierCV</code> calibrated probabilities, ความถูกต้องของการทำนาย EN/TH, การตรวจจับ OOV (<code>matched_features</code>, <code>low_confidence</code>), <code>FileNotFoundError</code>, <code>ValueError</code> และ regression check บน production <code>.joblib</code></td>
+              </tr>
+              <tr>
+                <td><code>tests/test_hybrid_retriever.py</code></td>
+                <td class="num">3</td>
+                <td>ทดสอบ <code>infer_doc_disaster_type()</code>, <code>detect_disaster_type()</code>, การผสาน BM25 + Dense FAISS ด้วย RRF (<code>k_rrf=60</code>) และ Disaster-Type Metadata Boost (<code>1.6x</code>)</td>
               </tr>
               <tr>
                 <td><code>tests/test_rag.py</code></td>

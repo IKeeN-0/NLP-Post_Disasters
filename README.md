@@ -58,23 +58,25 @@ NLP-Post_Disasters/
 │   ├── features.py                             # 18 Bilingual Engineered Features + FeatureUnion (55,018 มิติ)
 │   ├── classifier.py                           # DisasterSeverityClassifier (SVM + OOV/Low-Confidence Detection)
 │   ├── emergency_contacts.py                   # เบอร์โทรฉุกเฉินสำหรับระดับ Critical / High
-│   ├── rag.py                                  # DisasterAdvisor (FAISS + Hybrid Gemini Semantic Verifier)
-│   ├── train.py                                # CLI สำหรับฝึกสอนและบันทึกโมเดล SVM + Engineered Features
-│   ├── index_builder.py                        # CLI สำหรับซ่อมข้อความไทยและสร้างฐานข้อมูล FAISS (พร้อม OCR-failure guard & --allow-partial)
+│   ├── rag.py                                  # DisasterAdvisor (Hybrid FAISS+BM25 + Gemini Semantic Verifier)
+│   ├── hybrid_retriever.py                     # HybridManualRetriever (BM25 + Dense FAISS RRF + Metadata Boost + Optional Reranker)
+│   ├── train.py                                # CLI สำหรับฝึกสอน CalibratedClassifierCV(LinearSVC) + Natural Thai Augmentation
+│   ├── index_builder.py                        # CLI สำหรับซ่อมข้อความไทย (0 \ufffd) และสร้างฐานข้อมูล FAISS พร้อม disaster_type metadata
 │   ├── benchmark_gpu.py                        # CLI สำหรับรัน GPU Benchmark (MiniLM+XGBoost & XLM-RoBERTa)
 │   ├── eval_edge_cases.py                      # CLI ประเมิน 20 Weird Thai Edge Cases (SVM-only vs Hybrid)
-│   ├── eval_rag.py                             # CLI ประเมินคุณภาพการค้นคืน FAISS RAG (Hit@3 / MRR)
+│   ├── eval_rag.py                             # CLI ประเมินคุณภาพการค้นคืน Hybrid RAG (Hit@3 / MRR)
 │   └── server.py                               # FastAPI server และ REST / SSE API endpoints
 ├── web/                                        # Custom Web UI (Disaster Triage & Advisory Command Center)
 │   ├── index.html
 │   ├── styles.css
 │   └── app.js
-├── tests/                                      # ชุดทดสอบ Unit & System Integration Tests (58 tests จาก 8 ไฟล์)
+├── tests/                                      # ชุดทดสอบ Unit & System Integration Tests (62 tests จาก 9 ไฟล์)
 │   ├── test_preprocessing.py                   # 5 tests
 │   ├── test_features.py                        # 3 tests
-│   ├── test_classifier.py                      # 6 tests
+│   ├── test_classifier.py                      # 7 tests (รวม CalibratedClassifierCV check)
 │   ├── test_config_and_index.py                # 8 tests
 │   ├── test_emergency_contacts.py              # 3 tests
+│   ├── test_hybrid_retriever.py                # 3 tests (BM25+Dense RRF & Metadata Boost)
 │   ├── test_rag.py                             # 10 tests
 │   ├── test_api.py                             # 15 tests
 │   └── test_sit.py                             # 8 tests (End-to-End SIT-01..SIT-08 บน Live Server)
@@ -84,6 +86,7 @@ NLP-Post_Disasters/
 │   ├── rag_eval_results.json                   # ผลประเมิน RAG Retrieval (Hit@3 และ MRR บน 12 คำถาม)
 │   └── gpu_benchmark_results.json              # ผลรัน GPU Benchmark บน Colab (Tesla T4: MiniLM+XGBoost & XLM-RoBERTa)
 ├── Dataset/
+│   ├── thai_natural_augmentation.tsv           # ข้อความภาษาไทยธรรมชาติ 190 ตัวอย่าง (0 leakage สำหรับเสริม Train Set)
 │   └── crisis_datasets_benchmarks_v1.0/        # ชุดข้อมูล CrisisBench (.tsv)
 │       └── data/
 │           ├── all_data_en/                    # ข้อมูลรวมภาษาอังกฤษ (ใช้สำรวจใน explore_dataset.ipynb)
@@ -112,6 +115,10 @@ NLP-Post_Disasters/
 ├── .gitignore
 ├── requirements.txt                            # รายการไลบรารีและแพ็กเกจที่จำเป็น (pinned & version-bounded dependencies)
 ├── requirements-gpu.txt                        # แพ็กเกจเสริมสำหรับรัน GPU Benchmark (torch, transformers, xgboost, lightgbm)
+├── dvc.yaml                                    # DVC 4-stage reproducible pipeline (train, build_faiss, eval_rag, eval_edge_cases)
+├── .dvc/config                                 # DVC remote storage configuration template (S3 / GCS / GDrive)
+├── scripts/migrate_to_dvc.ps1                  # สคริปต์ย้ายไฟล์ขนาดใหญ่ (~502 MB) จาก Git ไปยัง DVC
+├── DATA_GOVERNANCE.md                          # คู่มือ DVC Data Governance และการตรวจสอบ SHA-256
 ├── ARCHITECTURE.md                             # เอกสารเจาะลึกสถาปัตยกรรมและโมเดล (Markdown)
 ├── ARCHITECTURE.html                           # เอกสารเจาะลึกสถาปัตยกรรมสำหรับนำเสนอ (Standalone HTML + SVG)
 ├── PRESENTATION.html                           # หน้า Showcase / Interactive Demo สำหรับนำเสนอโปรเจกต์ (/presentation)
@@ -167,8 +174,8 @@ NLP-Post_Disasters/
 - **เหตุผลที่ผสานทั้งคู่ด้วย `FeatureUnion` + 18 Engineered Features (`src/features.py`) ในโมเดล Production:**
   - **Word-level (`ngram=(1, 3)`, `max_features=20,000`, `sublinear_tf=True`):** เก็บบริบทระดับคำและวลีภาษาอังกฤษ (เช่น `flash flood`, `gas leak`, `trapped inside`) ได้ชัดเจน
   - **Subword-level (`char_wb`, `ngram=(3, 5)`, `max_features=35,000`, `sublinear_tf=True`):** เก็บโครงสร้างคำภาษาไทยที่ไม่เว้นวรรค รวมถึงคำสะกดผิดและคำศัพท์เฉพาะทางของทั้ง 2 ภาษา
-  - **18 Bilingual Engineered Features (`DisasterFeatureExtractor` + `MaxAbsScaler`):** Stage 1 ส่ง **raw post text** เข้าสู่ `best_vectorizer.joblib` (`FeatureUnion`) โดยตรง — โดยสาย `word` (20,000) และ `subword` (35,000) จะเรียก `preprocessor=clean_text` ภายในอัตโนมัติ ขณะที่สาย `engineered` ประมวลผลบน raw text เพื่อรักษาสัญญาณ `excl_count`, `quest_count`, `upper_ratio` และ `hashtag_count` ครบ 18/18 ฟีเจอร์ รวมเป็น **`55,018` มิติ** ทำผลลัพธ์บน Dev Set (`17,912` ข้อความ) ได้ **Accuracy `84.99%` (`0.8499`) / Macro-F1 `0.7557`** และ Test Set (`34,730` ข้อความ) ได้ **Accuracy `84.75%` (`0.8475`) / Macro-F1 `0.7527`** (`experiments/svm_evaluation.json`, เทียบกับ Baseline SVM `0.8440` / `0.7479`)
-  - **OOV / Low-Confidence Detection + Hybrid Gemini Semantic Verifier + RAG Retrieval Eval:** `DisasterSeverityClassifier` ตรวจจับคำศัพท์นอกชุดข้อมูลฝึก (`matched_features`, `low_confidence`) และส่งต่อให้ **Gemini 3.5 Flash Lite Semantic Verifier** (ป้องกัน Prompt Injection ด้วย `<user_post>` delimiters และใช้ `_llms` cache แบบ thread-safe) ตรวจสอบบริบทจริง — บนชุดทดสอบ **20 Weird Thai Edge Cases** (`src/eval_edge_cases.py`), โมเดล **FE + SVM (18/18 raw-text features)** ทำได้ **`10/20 (50.0%)`** (`experiments/edge_case_results.json`, เทียบกับ Baseline SVM `8/20 (40%)` และ Hybrid Benchmark `18/20 (90%)` เมื่อเปิดใช้งาน `--hybrid` ร่วมกับ `GEMINI_API_KEY` ที่พร้อมใช้งาน) ส่วนการประเมินการค้นคืนคู่มือ **FAISS RAG** (`src/eval_rag.py`, 12 คำถาม 2 ภาษา, `k=3`) ได้ **`Hit@3 = 66.67%` (`0.6667`)** และ **`MRR = 0.5000`** (`experiments/rag_eval_results.json`)
+  - **18 Bilingual Engineered Features + `CalibratedClassifierCV` + Natural Thai Augmentation:** Stage 1 ส่ง **raw post text** เข้าสู่ `best_vectorizer.joblib` (`FeatureUnion`: Word 20k + Subword 35k + 18 Engineered = **`55,018` มิติ**) แล้วทำนายด้วย `CalibratedClassifierCV(LinearSVC, method="sigmoid", cv=3)` ที่ฝึกเสริมด้วย `Dataset/thai_natural_augmentation.tsv` (`190` โพสต์ภาษาไทยธรรมชาติ, 0 leakage) ทำผลลัพธ์บน Dev Set (`17,912` ข้อความ) ได้ **Accuracy `86.32%` (`0.8632`) / Macro-F1 `0.7618` / High F1 `0.5400` / ECE `0.0359` / Brier `0.2030`** และ Test Set (`34,730` ข้อความ) ได้ **Accuracy `85.97%` (`0.8597`) / Macro-F1 `0.7561` / High F1 `0.5278` / ECE `0.0343` / Brier `0.2066`** (`experiments/svm_evaluation.json`, เทียบกับ Baseline SVM `0.8440` / `0.7479`)
+  - **OOV / Low-Confidence + Hybrid Gemini Verifier + Hybrid RAG (`BM25 + Dense RRF`):** `DisasterSeverityClassifier` ตรวจจับคำศัพท์นอกชุดข้อมูลฝึก (`matched_features`, `low_confidence`) และส่งต่อให้ **Gemini 3.5 Flash Lite Semantic Verifier** (ป้องกัน Prompt Injection ด้วย `<user_post>` delimiters) — บนชุดทดสอบ **20 Weird Thai Edge Cases** (`src/eval_edge_cases.py`), โมเดล **Calibrated FE+SVM** ทำได้ **`10/20 (50.0%)`** (`experiments/edge_case_results.json`) และ **Hybrid Verifier** ทำได้ **`18/20 (90%)`**; ด้าน **Hybrid RAG (`src/hybrid_retriever.py`)** ที่ผสาน BM25 + Dense FAISS (`716` chunks, **`0` `\ufffd` chars**) ด้วย RRF (`k_rrf=60`) + Disaster-Type Metadata Boost (`1.6x`) + Optional `BAAI/bge-reranker-v2-m3` ทำ **`Hit@3 = 91.67%` (`0.9167`)** และ **`MRR = 0.9167`** (`experiments/rag_eval_results.json`, เพิ่มจาก Dense-only `0.6667` / `0.5000`)
 
 ---
 
@@ -239,7 +246,7 @@ GEMINI_API_KEY=your_gemini_api_key_here
 - `POST /api/analyze/stream` — สตรีมผลลัพธ์แบบ Real-time 3 ขั้นตอน (`svm` → `faiss` → `done`, และส่ง `error` event หากเกิดข้อผิดพลาดกลางสตรีม) ผ่าน Server-Sent Events (SSE) โดยจะ Fast-fail ทันทีหากออฟไลน์/ไม่มีคีย์/ถูกจำกัดสิทธิ์ และกางเอกสารคู่มืออ้างอิง (`#docs-details`) ให้อัตโนมัติเมื่อ Gemini ไม่พร้อมใช้งาน
 
 ### 4. รัน Unit Tests และ System Integration Tests (SIT)
-ตรวจสอบความถูกต้องของโมดูลทั้งหมด **58 tests จาก 8 ไฟล์ทดสอบ** (ครอบคลุม `test_preprocessing.py`: 5, `test_features.py`: 3, `test_classifier.py`: 6, `test_config_and_index.py`: 8, `test_emergency_contacts.py`: 3, `test_rag.py`: 10, `test_api.py`: 15 และ `test_sit.py`: 8 สำหรับ `SIT-01`–`SIT-08`):
+ตรวจสอบความถูกต้องของโมดูลทั้งหมด **62 tests จาก 9 ไฟล์ทดสอบ** (ครอบคลุม `test_preprocessing.py`: 5, `test_features.py`: 3, `test_classifier.py`: 7, `test_config_and_index.py`: 8, `test_emergency_contacts.py`: 3, `test_hybrid_retriever.py`: 3, `test_rag.py`: 10, `test_api.py`: 15 และ `test_sit.py`: 8 สำหรับ `SIT-01`–`SIT-08`):
 ```bash
 # รันชุดทดสอบทั้งหมดด้วย unittest (strict warning mode — ตัวรันหลักใน venv\)
 python -W error -m unittest discover -s tests -v

@@ -243,11 +243,14 @@ class TestSystemIntegration(unittest.TestCase):
             self.assertEqual(resp.status, 200)
             self.assertIn("text/event-stream", resp.getheader("content-type", ""))
             buf = ""
+            import codecs
+            decoder = codecs.getincrementaldecoder("utf-8")()
             while True:
                 chunk = resp.read1(4096)
                 if not chunk:
+                    buf += decoder.decode(b"", final=True)
                     break
-                buf += chunk.decode("utf-8")
+                buf += decoder.decode(chunk)
                 while "\n" in buf:
                     line, buf = buf.split("\n", 1)
                     line = line.strip()

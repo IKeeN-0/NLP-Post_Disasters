@@ -31,7 +31,7 @@
       "text": "เขื่อนแตกแล้ว น้ำกำลังทะลักเข้าหมู่บ้าน หนีขึ้นดอยด่วน",
       "svm_severity": "Low",
       "svm_correct": false,
-      "low_confidence": true,
+      "low_confidence": false,
       "matched_features": {
         "word": 7,
         "subword": 81,
@@ -45,8 +45,8 @@
         "Critical"
       ],
       "text": "สารเคมีรั่วไหลในนิคมอุตสาหกรรม มีกลิ่นฉุนแสบตา คนเริ่มหมดสติ",
-      "svm_severity": "Low",
-      "svm_correct": false,
+      "svm_severity": "Critical",
+      "svm_correct": true,
       "low_confidence": true,
       "matched_features": {
         "word": 2,
@@ -63,7 +63,7 @@
       "text": "แผ่นดินยุบเป็นหลุมยักษ์กลางถนน รถตกลงไป 2 คัน",
       "svm_severity": "Low",
       "svm_correct": false,
-      "low_confidence": true,
+      "low_confidence": false,
       "matched_features": {
         "word": 8,
         "subword": 55,
@@ -79,7 +79,7 @@
       "text": "ไฟใหม้ตึกข้างๆ ควันดำท่วมเลย ช้วยด้วยยย",
       "svm_severity": "Low",
       "svm_correct": false,
-      "low_confidence": true,
+      "low_confidence": false,
       "matched_features": {
         "word": 4,
         "subword": 36,
@@ -93,13 +93,13 @@
         "Critical"
       ],
       "text": "น้ำท่วมมิดหลังคาแล้ว ช่วยที อยู่บนหลังคา 4 คน มีเด็กเล็ก",
-      "svm_severity": "Critical",
-      "svm_correct": true,
+      "svm_severity": "Medium",
+      "svm_correct": false,
       "low_confidence": true,
       "matched_features": {
-        "word": 9,
+        "word": 10,
         "subword": 80,
-        "total": 89
+        "total": 90
       }
     },
     {
@@ -111,7 +111,7 @@
       "text": "ตึกถล่ม!! คนติดอยู่ข้างใน",
       "svm_severity": "Medium",
       "svm_correct": false,
-      "low_confidence": false,
+      "low_confidence": true,
       "matched_features": {
         "word": 4,
         "subword": 43,
@@ -161,11 +161,11 @@
       "text": "น้ำเข้ามาในบ้านถึงเอวแล้ว ไฟดับหมด โทรหาใครไม่ติดเลย",
       "svm_severity": "Low",
       "svm_correct": false,
-      "low_confidence": true,
+      "low_confidence": false,
       "matched_features": {
         "word": 2,
-        "subword": 75,
-        "total": 77
+        "subword": 76,
+        "total": 78
       }
     },
     {
@@ -193,7 +193,7 @@
       "text": "ไม่มีผู้บาดเจ็บหรือเสียชีวิตจากเหตุแผ่นดินไหวครั้งนี้ ทุกคนปลอดภัยดี",
       "svm_severity": "Low",
       "svm_correct": true,
-      "low_confidence": true,
+      "low_confidence": false,
       "matched_features": {
         "word": 18,
         "subword": 166,
@@ -241,7 +241,7 @@
       "text": "ไฟไหม้ในใจเธอ",
       "svm_severity": "Low",
       "svm_correct": true,
-      "low_confidence": true,
+      "low_confidence": false,
       "matched_features": {
         "word": 1,
         "subword": 19,
@@ -273,11 +273,11 @@
       "text": "งานท่วมหัวเอาตัวไม่รอดแล้ว ช่วยด้วย",
       "svm_severity": "Low",
       "svm_correct": true,
-      "low_confidence": true,
+      "low_confidence": false,
       "matched_features": {
         "word": 5,
-        "subword": 56,
-        "total": 61
+        "subword": 57,
+        "total": 62
       }
     },
     {
@@ -308,8 +308,8 @@
       "low_confidence": false,
       "matched_features": {
         "word": 15,
-        "subword": 139,
-        "total": 154
+        "subword": 140,
+        "total": 155
       }
     },
     {
@@ -321,11 +321,11 @@
       "text": "ต้องการอาสาสมัครช่วยแพ็คถุงยังชีพที่ศาลาประชาคมพรุ่งนี้ 9 โมงเช้า",
       "svm_severity": "Critical",
       "svm_correct": false,
-      "low_confidence": false,
+      "low_confidence": true,
       "matched_features": {
         "word": 6,
-        "subword": 101,
-        "total": 107
+        "subword": 102,
+        "total": 108
       }
     }
   ]

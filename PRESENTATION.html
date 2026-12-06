@@ -779,7 +779,7 @@
           <div class="kpi-label">20 Weird Thai Edge Cases (Hybrid)</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-val">58 / 58</div>
+          <div class="kpi-val">62 / 62</div>
           <div class="kpi-label">Unit, API &amp; Live SIT Tests Passed</div>
         </div>
       </div>
@@ -905,23 +905,23 @@
 
           <rect x="210" y="38" width="218" height="170" rx="12" fill="var(--surface)" stroke="var(--brand)" stroke-width="1.8" />
           <text x="319" y="64" text-anchor="middle" font-size="11" font-weight="700" fill="var(--brand)">STAGE 1 · ~2 ms (SSE: svm)</text>
-          <text x="319" y="88" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">FE + LinearSVC</text>
-          <text x="319" y="110" text-anchor="middle" font-size="11" fill="var(--ink-secondary)">Word 20k + Subword 35k</text>
-          <text x="319" y="128" text-anchor="middle" font-size="11" fill="var(--ink-secondary)">+ 18 Raw-Text Features</text>
+          <text x="319" y="88" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">Calibrated FE + SVM</text>
+          <text x="319" y="110" text-anchor="middle" font-size="11" fill="var(--ink-secondary)">Word 20k + Subword 35k + 18 FE</text>
+          <text x="319" y="128" text-anchor="middle" font-size="11" fill="var(--ink-secondary)">Platt Scaling (ECE 0.0343)</text>
           <rect x="228" y="144" width="182" height="48" rx="8" fill="var(--surface-subtle)" stroke="var(--border)" />
-          <text x="319" y="164" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">Severity + Probabilities</text>
+          <text x="319" y="164" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">Calibrated Probabilities</text>
           <text x="319" y="180" text-anchor="middle" font-size="10.5" fill="var(--high-fg)">+ OOV / Low-Confidence Flag</text>
 
           <line x1="428" y1="123" x2="468" y2="123" stroke="var(--muted)" stroke-width="1.8" marker-end="url(#arrow)" />
 
           <rect x="472" y="38" width="218" height="170" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5" />
           <text x="581" y="64" text-anchor="middle" font-size="11" font-weight="700" fill="var(--med-fg)">STAGE 2 · SSE: faiss</text>
-          <text x="581" y="88" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">FAISS Vector RAG</text>
-          <text x="581" y="110" text-anchor="middle" font-size="11" fill="var(--ink-secondary)">paraphrase-multilingual</text>
-          <text x="581" y="128" text-anchor="middle" font-size="11" fill="var(--ink-secondary)">MiniLM-L12-v2 (384-dim)</text>
+          <text x="581" y="88" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">Hybrid BM25 + FAISS</text>
+          <text x="581" y="110" text-anchor="middle" font-size="11" fill="var(--ink-secondary)">RRF (k=60) + Metadata Boost</text>
+          <text x="581" y="128" text-anchor="middle" font-size="11" fill="var(--ink-secondary)">+ Optional bge-reranker-v2-m3</text>
           <rect x="490" y="144" width="182" height="48" rx="8" fill="var(--surface-subtle)" stroke="var(--border)" />
-          <text x="581" y="164" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">Top-K=3 Manual Chunks</text>
-          <text x="581" y="180" text-anchor="middle" font-size="10.5" fill="var(--muted)">4 คู่มือ PDF · 713 chunks</text>
+          <text x="581" y="164" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">Hit@3 91.67% · MRR 0.917</text>
+          <text x="581" y="180" text-anchor="middle" font-size="10.5" fill="var(--muted)">4 PDFs · 716 chunks · 0 \ufffd</text>
 
           <line x1="690" y1="123" x2="730" y2="123" stroke="var(--muted)" stroke-width="1.8" marker-end="url(#arrow)" />
 
@@ -1003,11 +1003,11 @@
                 <rect x="150" y="48" width="158" height="13" rx="4" fill="#60a5fa" />
                 <text x="314" y="58" font-size="10.5" font-weight="600" fill="var(--ink)">74.79%</text>
 
-                <text x="140" y="102" text-anchor="end" font-size="11.5" font-weight="600" fill="var(--ink)">FE + LinearSVC ★</text>
-                <rect x="150" y="87" width="264" height="13" rx="4" fill="#94a3b8" />
-                <text x="420" y="97" font-size="10.5" fill="var(--muted)">84.75%</text>
-                <rect x="150" y="103" width="163" height="13" rx="4" fill="#3b82f6" />
-                <text x="319" y="113" font-size="10.5" font-weight="600" fill="var(--ink)">75.27%</text>
+                <text x="140" y="102" text-anchor="end" font-size="11.5" font-weight="600" fill="var(--ink)">Calibrated FE+SVM ★</text>
+                <rect x="150" y="87" width="277" height="13" rx="4" fill="#94a3b8" />
+                <text x="433" y="97" font-size="10.5" fill="var(--muted)">85.97%</text>
+                <rect x="150" y="103" width="166" height="13" rx="4" fill="#3b82f6" />
+                <text x="322" y="113" font-size="10.5" font-weight="600" fill="var(--ink)">75.61%</text>
 
                 <text x="140" y="157" text-anchor="end" font-size="11.5" font-weight="600" fill="var(--ink)">MiniLM + XGBoost</text>
                 <rect x="150" y="142" width="280" height="13" rx="4" fill="#94a3b8" />
@@ -1032,13 +1032,13 @@
               </thead>
               <tbody>
                 <tr><td>Baseline SVM (45k)</td><td class="num">0.7479</td><td class="num">~2 ms</td><td class="num">~15 s</td></tr>
-                <tr class="highlight-row"><td>FE + LinearSVC ★ (3.2 MB)</td><td class="num">0.7527</td><td class="num">~2 ms</td><td class="num">~20 s</td></tr>
+                <tr class="highlight-row"><td>Calibrated FE+SVM ★ (Platt · ECE 0.0343)</td><td class="num">0.7561</td><td class="num">~2 ms</td><td class="num">~45 s</td></tr>
                 <tr><td>MiniLM + FE + XGBoost</td><td class="num">0.7801</td><td class="num">24.8 ms</td><td class="num">2.2 m</td></tr>
                 <tr><td>XLM-RoBERTa (~1.1 GB)</td><td class="num"><strong>0.7865</strong></td><td class="num">17.9 ms</td><td class="num">77.6 m</td></tr>
               </tbody>
             </table>
             <div class="callout" style="margin-top: 14px;">
-              <strong>สรุปการเลือกสถาปัตยกรรม Production:</strong> <code>FE + LinearSVC</code> เบา 3.2 MB รันบน CPU ได้ทันที ~2 ms และเมื่อเสริม <strong>Gemini Semantic Verifier</strong> ทำคะแนน Edge Cases ชนะ XLM-RoBERTa ถึง +55%
+              <strong>สรุปการเลือกสถาปัตยกรรม Production:</strong> <code>CalibratedClassifierCV(LinearSVC)</code> + 190 โพสต์ไทยธรรมชาติ (<code>thai_natural_augmentation.tsv</code>) ทำ Test Acc <strong>85.97%</strong> (ECE <code>0.0343</code>, Brier <code>0.2066</code>) รันบน CPU ได้ทันที ~2 ms และเมื่อเสริม <strong>Gemini Semantic Verifier</strong> ทำคะแนน Edge Cases ชนะ XLM-RoBERTa ถึง +55%
             </div>
           </div>
         </div>
@@ -1138,8 +1138,8 @@
     <div class="container">
       <div class="section-head">
         <div class="eyebrow">Quantitative Error Analysis</div>
-        <h2 class="section-title">Confusion Matrix 4×4 และผลประเมินรายคลาส (Test Set)</h2>
-        <p class="section-desc">ข้อมูลจริงจาก <code>experiments/svm_evaluation.json</code> บน Test Set 34,730 โพสต์ (<code>Acc 84.75%</code> · <code>Macro-F1 0.7527</code>)</p>
+        <h2 class="section-title">Confusion Matrix 4×4, Calibration และผลประเมินรายคลาส (Test Set)</h2>
+        <p class="section-desc">ข้อมูลจริงจาก <code>experiments/svm_evaluation.json</code> บน Test Set 34,730 โพสต์ (<code>Acc 85.97%</code> · <code>Macro-F1 0.7561</code> · <code>ECE 0.0343</code> · <code>Brier 0.2066</code>)</p>
       </div>
 
       <div class="grid-2-wide">
@@ -1153,31 +1153,31 @@
             <tbody>
               <tr>
                 <th>Critical</th>
-                <td style="background: rgba(37, 99, 235, 0.24);"><span class="cm-main">3,385</span><span class="cm-pct">83.1%</span></td>
-                <td style="background: var(--bg-alt);"><span class="cm-main">207</span><span class="cm-pct">5.1%</span></td>
-                <td style="background: var(--bg-alt);"><span class="cm-main">206</span><span class="cm-pct">5.1%</span></td>
-                <td style="background: var(--bg-alt);"><span class="cm-main">274</span><span class="cm-pct">6.7%</span></td>
+                <td style="background: rgba(37, 99, 235, 0.24);"><span class="cm-main">3,309</span><span class="cm-pct">81.3%</span></td>
+                <td style="background: var(--bg-alt);"><span class="cm-main">104</span><span class="cm-pct">2.6%</span></td>
+                <td style="background: var(--bg-alt);"><span class="cm-main">205</span><span class="cm-pct">5.0%</span></td>
+                <td style="background: var(--bg-alt);"><span class="cm-main">454</span><span class="cm-pct">11.1%</span></td>
               </tr>
               <tr>
                 <th>High</th>
-                <td style="background: var(--bg-alt);"><span class="cm-main">236</span><span class="cm-pct">8.9%</span></td>
-                <td style="background: rgba(234, 88, 12, 0.22);"><span class="cm-main">1,469</span><span class="cm-pct">55.5%</span></td>
-                <td style="background: rgba(234, 88, 12, 0.08);"><span class="cm-main">456</span><span class="cm-pct">17.2%</span></td>
-                <td style="background: rgba(234, 88, 12, 0.08);"><span class="cm-main">487</span><span class="cm-pct">18.4%</span></td>
+                <td style="background: var(--bg-alt);"><span class="cm-main">225</span><span class="cm-pct">8.5%</span></td>
+                <td style="background: rgba(234, 88, 12, 0.22);"><span class="cm-main">1,150</span><span class="cm-pct">43.4%</span></td>
+                <td style="background: rgba(234, 88, 12, 0.08);"><span class="cm-main">464</span><span class="cm-pct">17.5%</span></td>
+                <td style="background: rgba(234, 88, 12, 0.08);"><span class="cm-main">809</span><span class="cm-pct">30.6%</span></td>
               </tr>
               <tr>
                 <th>Medium</th>
-                <td style="background: var(--bg-alt);"><span class="cm-main">171</span><span class="cm-pct">3.1%</span></td>
-                <td style="background: var(--bg-alt);"><span class="cm-main">453</span><span class="cm-pct">8.3%</span></td>
-                <td style="background: rgba(37, 99, 235, 0.20);"><span class="cm-main">4,161</span><span class="cm-pct">76.2%</span></td>
-                <td style="background: rgba(100, 116, 139, 0.08);"><span class="cm-main">673</span><span class="cm-pct">12.3%</span></td>
+                <td style="background: var(--bg-alt);"><span class="cm-main">128</span><span class="cm-pct">2.3%</span></td>
+                <td style="background: var(--bg-alt);"><span class="cm-main">211</span><span class="cm-pct">3.9%</span></td>
+                <td style="background: rgba(37, 99, 235, 0.20);"><span class="cm-main">4,070</span><span class="cm-pct">74.6%</span></td>
+                <td style="background: rgba(100, 116, 139, 0.08);"><span class="cm-main">1,049</span><span class="cm-pct">19.2%</span></td>
               </tr>
               <tr>
                 <th>Low</th>
-                <td style="background: var(--bg-alt);"><span class="cm-main">428</span><span class="cm-pct">1.9%</span></td>
-                <td style="background: var(--bg-alt);"><span class="cm-main">668</span><span class="cm-pct">3.0%</span></td>
-                <td style="background: var(--bg-alt);"><span class="cm-main">1,038</span><span class="cm-pct">4.6%</span></td>
-                <td style="background: rgba(16, 185, 129, 0.24);"><span class="cm-main">20,418</span><span class="cm-pct">90.5%</span></td>
+                <td style="background: var(--bg-alt);"><span class="cm-main">271</span><span class="cm-pct">1.2%</span></td>
+                <td style="background: var(--bg-alt);"><span class="cm-main">245</span><span class="cm-pct">1.1%</span></td>
+                <td style="background: var(--bg-alt);"><span class="cm-main">709</span><span class="cm-pct">3.1%</span></td>
+                <td style="background: rgba(16, 185, 129, 0.24);"><span class="cm-main">21,327</span><span class="cm-pct">94.6%</span></td>
               </tr>
             </tbody>
           </table>
@@ -1185,28 +1185,28 @@
         </div>
 
         <div class="card">
-          <div class="card-title">Per-Class F1 Score</div>
+          <div class="card-title">Per-Class F1 Score &amp; Probability Calibration</div>
           <div class="bar-list" style="margin: 12px 0 18px;">
             <div>
-              <div class="bar-head"><span class="bar-label"><span class="pill pill-low">Low</span> (P: 0.93 · R: 0.91)</span><span class="bar-val">F1 = 0.920</span></div>
-              <div class="bar-track"><div class="bar-fill" style="width: 92%; background: var(--low-bar);"></div></div>
+              <div class="bar-head"><span class="bar-label"><span class="pill pill-low">Low</span> (P: 0.90 · R: 0.95)</span><span class="bar-val">F1 = 0.923</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 92.3%; background: var(--low-bar);"></div></div>
             </div>
             <div>
-              <div class="bar-head"><span class="bar-label"><span class="pill pill-crit">Critical</span> (P: 0.80 · R: 0.83)</span><span class="bar-val">F1 = 0.816</span></div>
-              <div class="bar-track"><div class="bar-fill" style="width: 81.6%; background: var(--crit-bar);"></div></div>
+              <div class="bar-head"><span class="bar-label"><span class="pill pill-crit">Critical</span> (P: 0.84 · R: 0.81)</span><span class="bar-val">F1 = 0.827</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 82.7%; background: var(--crit-bar);"></div></div>
             </div>
             <div>
-              <div class="bar-head"><span class="bar-label"><span class="pill pill-med">Medium</span> (P: 0.71 · R: 0.76)</span><span class="bar-val">F1 = 0.735</span></div>
-              <div class="bar-track"><div class="bar-fill" style="width: 73.5%; background: var(--med-bar);"></div></div>
+              <div class="bar-head"><span class="bar-label"><span class="pill pill-med">Medium</span> (P: 0.75 · R: 0.75)</span><span class="bar-val">F1 = 0.746</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 74.6%; background: var(--med-bar);"></div></div>
             </div>
             <div>
-              <div class="bar-head"><span class="bar-label"><span class="pill pill-high">High</span> (P: 0.53 · R: 0.55)</span><span class="bar-val">F1 = 0.540</span></div>
-              <div class="bar-track"><div class="bar-fill" style="width: 54%; background: var(--high-bar);"></div></div>
+              <div class="bar-head"><span class="bar-label"><span class="pill pill-high">High</span> (P: 0.67 · R: 0.43)</span><span class="bar-val">F1 = 0.528</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 52.8%; background: var(--high-bar);"></div></div>
             </div>
           </div>
           <ul class="clean-list">
-            <li><strong>Critical Recall 83.1%:</strong> แยกโพสต์บาดเจ็บ/เสียชีวิตได้ดี ลดโอกาสพลาดเคสวิกฤต</li>
-            <li><strong>High (7.6% support):</strong> เป็นคลาสที่ยากที่สุดเพราะคำศัพท์โครงสร้างเสียหาย/อพยพคาบเกี่ยวกับ <code>Medium</code> และ <code>Low</code></li>
+            <li><strong>Calibrated Platt Scaling (<code>CalibratedClassifierCV</code>):</strong> ความน่าจะเป็นแม่นยำจริง (Test <code>ECE = 0.0343</code>, <code>Brier = 0.2066</code>; Dev <code>ECE = 0.0359</code>, <code>Brier = 0.2030</code>) และเพิ่ม Precision ของ <code>High</code> จาก 0.53 → 0.67</li>
+            <li><strong>Natural Thai Augmentation (190 โพสต์):</strong> เสริมตัวอย่างไทยธรรมชาติใน <code>Dataset/thai_natural_augmentation.tsv</code> (0 overlap กับ Dev/Test/20 Edge Cases) ดัน Test Accuracy แตะ <strong>85.97%</strong></li>
           </ul>
         </div>
       </div>
@@ -1217,36 +1217,36 @@
   <section class="band band-alt" id="rag-qa">
     <div class="container">
       <div class="section-head">
-        <div class="eyebrow">RAG Evaluation, Safety &amp; Quality Assurance</div>
-        <h2 class="section-title">ความน่าเชื่อถือระดับโปรดักชัน: RAG · Safety · 58/58 Tests</h2>
-        <p class="section-desc">วัดผลทั้งฝั่ง Retrieval, ป้องกันความเสี่ยงจาก LLM และทดสอบระบบอัตโนมัติครบทุกชั้น</p>
+        <div class="eyebrow">Hybrid RAG, DVC Governance &amp; Quality Assurance</div>
+        <h2 class="section-title">ความน่าเชื่อถือระดับโปรดักชัน: Hybrid RAG · DVC · 62/62 Tests</h2>
+        <p class="section-desc">วัดผลทั้งฝั่ง Retrieval, ป้องกันความเสี่ยงจาก LLM, จัดการชุดข้อมูลด้วย DVC และทดสอบระบบอัตโนมัติครบทุกชั้น</p>
       </div>
 
       <div class="grid-2">
         <div class="card">
-          <div class="card-title">RAG Retrieval Evaluation (<code>src/eval_rag.py</code> · 12 Queries, k=3)</div>
+          <div class="card-title">Hybrid RAG Retrieval (<code>src/hybrid_retriever.py</code> · 12 Queries, k=3)</div>
           <div class="grid-2" style="margin: 12px 0 16px;">
             <div class="card-subtle">
-              <div class="kpi-val" style="color: var(--brand);">66.7%</div>
-              <div class="kpi-label">Hit@3 (8 / 12 queries)</div>
+              <div class="kpi-val" style="color: var(--brand);">91.67%</div>
+              <div class="kpi-label">Hit@3 (11 / 12 queries · เดิม 66.7%)</div>
             </div>
             <div class="card-subtle">
-              <div class="kpi-val">0.500</div>
-              <div class="kpi-label">Mean Reciprocal Rank (MRR)</div>
+              <div class="kpi-val">0.9167</div>
+              <div class="kpi-label">MRR (เดิม 0.500 · 716 chunks · 0 <code>\ufffd</code>)</div>
             </div>
           </div>
           <ul class="clean-list">
-            <li><strong>Deterministic Hotlines:</strong> แนบเบอร์ 1784 / 1669 / 191 / 199 จากโค้ดโดยตรง ป้องกัน LLM แต่งเบอร์ผิด</li>
-            <li><strong>Prompt-Injection Isolation:</strong> แยกข้อความผู้ใช้ใน <code>&lt;user_post&gt;</code> พร้อม escape แท็ก</li>
-            <li><strong>Resilient Fallback:</strong> Thread-safe model fallback (<code>gemini-3.5-flash-lite → 3.5-flash → 2.5-flash</code>), fast-fail เมื่อติด <code>429</code>/Offline และกางคู่มือ FAISS อัตโนมัติ</li>
+            <li><strong>BM25 + Dense RRF + Metadata Boost:</strong> ผสาน FAISS Dense + Bilingual BM25 (<code>k_rrf=60</code>) พร้อม <code>1.6x</code> Disaster-Type Boost และรองรับ Optional Cross-Encoder (<code>BAAI/bge-reranker-v2-m3</code>)</li>
+            <li><strong>Deterministic Hotlines &amp; Prompt Guard:</strong> แนบเบอร์ 1784 / 1669 / 191 / 199 จากโค้ดโดยตรง และแยกข้อความผู้ใช้ใน <code>&lt;user_post&gt;</code></li>
+            <li><strong>DVC Artifact Governance:</strong> มี <code>dvc.yaml</code> (4 stages), <code>DATA_GOVERNANCE.md</code> และ <code>scripts/migrate_to_dvc.ps1</code> สำหรับจัดการข้อมูล/โมเดลขนาดใหญ่</li>
           </ul>
         </div>
 
         <div class="card">
-          <div class="card-title">Automated QA Suite — 58 / 58 Passed (<code>-W error</code>, 0 Warnings)</div>
+          <div class="card-title">Automated QA Suite — 62 / 62 Passed (<code>-W error</code>, 0 Warnings · 9 Files)</div>
           <div class="bar-list" style="margin: 12px 0 16px;">
             <div>
-              <div class="bar-head"><span class="bar-label"><code>test_api.py</code> (FastAPI + SSE + Validation)</span><span class="bar-val">12 / 12 PASS</span></div>
+              <div class="bar-head"><span class="bar-label"><code>test_api.py</code> (FastAPI + SSE + Validation)</span><span class="bar-val">15 / 15 PASS</span></div>
               <div class="bar-track"><div class="bar-fill" style="width: 100%; background: var(--low-bar);"></div></div>
             </div>
             <div>
@@ -1254,16 +1254,16 @@
               <div class="bar-track"><div class="bar-fill" style="width: 100%; background: var(--low-bar);"></div></div>
             </div>
             <div>
-              <div class="bar-head"><span class="bar-label"><code>test_config_and_index.py</code> &amp; <code>test_classifier.py</code></span><span class="bar-val">14 / 14 PASS</span></div>
+              <div class="bar-head"><span class="bar-label"><code>test_classifier.py</code>, <code>test_hybrid_retriever.py</code> &amp; <code>test_config_and_index.py</code></span><span class="bar-val">18 / 18 PASS</span></div>
               <div class="bar-track"><div class="bar-fill" style="width: 100%; background: var(--low-bar);"></div></div>
             </div>
             <div>
-              <div class="bar-head"><span class="bar-label"><code>test_rag.py</code>, <code>test_features.py</code>, <code>test_preprocessing.py</code>, <code>test_emergency_contacts.py</code></span><span class="bar-val">24 / 24 PASS</span></div>
+              <div class="bar-head"><span class="bar-label"><code>test_rag.py</code>, <code>test_features.py</code>, <code>test_preprocessing.py</code>, <code>test_emergency_contacts.py</code></span><span class="bar-val">21 / 21 PASS</span></div>
               <div class="bar-track"><div class="bar-fill" style="width: 100%; background: var(--low-bar);"></div></div>
             </div>
           </div>
           <div class="callout">
-            <strong>Future Work:</strong> เก็บชุดข้อมูลโพสต์ภัยพิบัติภาษาไทยธรรมชาติ, เพิ่ม <strong>Cross-Encoder Reranker</strong> หลัง FAISS และเพิ่ม Geolocation Extraction ปักหมุดเหตุการณ์บนแผนที่
+            <strong>Future Work:</strong> ขยายชุดข้อมูลโพสต์ภัยพิบัติภาษาไทยธรรมชาติเพิ่มเติม, เปิดใช้งาน <code>ENABLE_RERANKER=1</code> (<code>bge-reranker-v2-m3</code>) บน GPU Server และเพิ่ม Geolocation Extraction ปักหมุดเหตุการณ์บนแผนที่
           </div>
         </div>
       </div>
@@ -1274,7 +1274,7 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <span><strong>NLP-Post_Disasters</strong> · KMUTT Computer Science NLP Project</span>
-      <span>Launch: <code>.\run.bat</code> · Test: <code>.\run.bat --test</code> (58/58 PASS)</span>
+      <span>Launch: <code>.\run.bat</code> · Test: <code>.\run.bat --test</code> (62/62 PASS)</span>
     </div>
   </footer>
 

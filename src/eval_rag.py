@@ -12,6 +12,7 @@ from src.config import (
     configure_logging,
     load_huggingface_embeddings,
 )
+from src.hybrid_retriever import HybridManualRetriever
 
 logger = logging.getLogger(__name__)
 
@@ -49,13 +50,14 @@ def evaluate_rag_retrieval(
         embeddings,
         allow_dangerous_deserialization=True,
     )
+    retriever = HybridManualRetriever(vector_db)
 
     hits = 0
     rr_sum = 0.0
     details = []
 
     for qid, query, expected_sub in RAG_EVAL_QUERIES:
-        docs = vector_db.similarity_search(query, k=k)
+        docs = retriever.retrieve(query, k=k)
         sources = [Path(str((d.metadata or {}).get("source", ""))).name for d in docs]
         rank = next((idx + 1 for idx, src in enumerate(sources) if expected_sub in src), None)
         hit = rank is not None
