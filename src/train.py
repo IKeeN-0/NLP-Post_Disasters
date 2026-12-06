@@ -10,7 +10,7 @@ from sklearn.calibration import CalibratedClassifierCV
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
 from sklearn.svm import LinearSVC
 
-from src.config import MODEL_PATH, PROJECT_ROOT, VECTORIZER_PATH, configure_logging
+from src.config import MODEL_PATH, PROJECT_ROOT, THRESHOLDS_PATH, VECTORIZER_PATH, configure_logging
 from src.features import build_feature_union
 from src.preprocessing import load_dataset_splits
 
@@ -89,12 +89,61 @@ def compute_calibration_metrics(
     }
 
 
+def apply_class_multipliers(
+    probs: np.ndarray,
+    classes: list[str],
+    multipliers: dict[str, float],
+) -> np.ndarray:
+    """Predict labels by scaling calibrated class probabilities with tuned multipliers."""
+    weights = np.array([float(multipliers.get(cls, 1.0)) for cls in classes], dtype=np.float64)
+    scaled = probs * weights[np.newaxis, :]
+    idx = np.argmax(scaled, axis=1)
+    class_arr = np.array(classes, dtype=object)
+    return class_arr[idx]
+
+
+def tune_class_multipliers(
+    y_true: pd.Series,
+    probs: np.ndarray,
+    classes: list[str],
+) -> dict[str, float]:
+    """Grid-search probability multipliers on Dev set to boost Macro-F1 and High/Critical recall."""
+    y_arr = np.asarray(y_true, dtype=object)
+    labels = ["Critical", "High", "Medium", "Low"]
+    best_mults = {"Critical": 1.0, "High": 1.0, "Medium": 1.0, "Low": 1.0}
+    best_obj = -1.0
+
+    # Coarse-to-fine grid around minority-class boosts (Low fixed at 1.0)
+    crit_grid = (1.0, 1.15, 1.3, 1.45, 1.6)
+    high_grid = (1.0, 1.3, 1.6, 1.9, 2.2, 2.5)
+    med_grid = (0.95, 1.05, 1.15, 1.3)
+
+    for w_c in crit_grid:
+        for w_h in high_grid:
+            for w_m in med_grid:
+                mults = {"Critical": w_c, "High": w_h, "Medium": w_m, "Low": 1.0}
+                preds = apply_class_multipliers(probs, classes, mults)
+                macro_f1 = float(f1_score(y_arr, preds, labels=labels, average="macro"))
+                high_mask = y_arr == "High"
+                crit_mask = y_arr == "Critical"
+                high_rec = float(np.mean(preds[high_mask] == "High")) if np.any(high_mask) else 0.0
+                crit_rec = float(np.mean(preds[crit_mask] == "Critical")) if np.any(crit_mask) else 0.0
+                # Optimize Macro-F1 primarily, with safety weight on High/Critical recall
+                obj = 0.85 * macro_f1 + 0.15 * min(high_rec, crit_rec)
+                if obj > best_obj:
+                    best_obj = obj
+                    best_mults = mults
+
+    return best_mults
+
+
 def train_and_evaluate(
     save_artifacts: bool = False,
     model_type: str = "svm",
     augment_thai: bool = True,
+    aug_weight: float = 12.0,
 ):
-    """Train the FeatureUnion + estimator, log Dev/Test reports, and optionally save."""
+    """Train the FeatureUnion + estimator, tune dev thresholds, log reports, and optionally save."""
     splits = load_dataset_splits(apply_preprocessing=True)
     x_train = splits["train"]["text"].fillna("").astype(str)
     y_train = splits["train"]["severity"]
@@ -103,6 +152,7 @@ def train_and_evaluate(
     x_test = splits["test"]["text"].fillna("").astype(str)
     y_test = splits["test"]["severity"]
 
+    base_train_len = len(x_train)
     augmented_rows = 0
     aug_path = PROJECT_ROOT / "Dataset" / "thai_natural_augmentation.tsv"
     if augment_thai and aug_path.is_file():
@@ -112,7 +162,11 @@ def train_and_evaluate(
         x_train = pd.concat([x_train, x_aug], ignore_index=True)
         y_train = pd.concat([y_train, y_aug], ignore_index=True)
         augmented_rows = len(df_aug)
-        logger.info("Blended %d natural Thai augmentation rows into train split.", augmented_rows)
+        logger.info("Blended %d natural Thai augmentation rows into train split (weight=%.1f).", augmented_rows, aug_weight)
+
+    sample_weight = np.ones(len(x_train), dtype=np.float64)
+    if augmented_rows > 0 and aug_weight > 1.0:
+        sample_weight[base_train_len:] = float(aug_weight)
 
     logger.info("Fitting FeatureUnion vectorizer on %d training rows...", len(x_train))
     vectorizer = build_vectorizer()
@@ -122,27 +176,31 @@ def train_and_evaluate(
 
     logger.info("Training %s estimator...", model_type)
     model = build_estimator(model_type)
-    model.fit(x_train_vec, y_train)
+    model.fit(x_train_vec, y_train, sample_weight=sample_weight)
 
     labels = ["Critical", "High", "Medium", "Low"]
-    dev_pred = model.predict(x_dev_vec)
-    test_pred = model.predict(x_test_vec)
+    model_classes = [str(c) for c in getattr(model, "classes_", labels)]
+
+    class_multipliers = {"Critical": 1.0, "High": 1.0, "Medium": 1.0, "Low": 1.0}
+    if hasattr(model, "predict_proba"):
+        dev_probs = model.predict_proba(x_dev_vec)
+        test_probs = model.predict_proba(x_test_vec)
+        class_multipliers = tune_class_multipliers(y_dev, dev_probs, model_classes)
+        logger.info("Tuned Dev class multipliers: %s", class_multipliers)
+        dev_pred = apply_class_multipliers(dev_probs, model_classes, class_multipliers)
+        test_pred = apply_class_multipliers(test_probs, model_classes, class_multipliers)
+        dev_cal = compute_calibration_metrics(y_dev, dev_probs, model_classes)
+        test_cal = compute_calibration_metrics(y_test, test_probs, model_classes)
+    else:
+        dev_pred = model.predict(x_dev_vec)
+        test_pred = model.predict(x_test_vec)
+        dev_cal = {}
+        test_cal = {}
+
     dev_cm = confusion_matrix(y_dev, dev_pred, labels=labels).tolist()
     test_cm = confusion_matrix(y_test, test_pred, labels=labels).tolist()
     dev_report_dict = classification_report(y_dev, dev_pred, labels=labels, output_dict=True)
     test_report_dict = classification_report(y_test, test_pred, labels=labels, output_dict=True)
-
-    model_classes = [str(c) for c in getattr(model, "classes_", labels)]
-    dev_cal = (
-        compute_calibration_metrics(y_dev, model.predict_proba(x_dev_vec), model_classes)
-        if hasattr(model, "predict_proba")
-        else {}
-    )
-    test_cal = (
-        compute_calibration_metrics(y_test, model.predict_proba(x_test_vec), model_classes)
-        if hasattr(model, "predict_proba")
-        else {}
-    )
 
     logger.info(
         "Dev Set (%d rows): Acc=%.4f, Macro-F1=%.4f, Calibration=%s\n%s",
@@ -168,6 +226,8 @@ def train_and_evaluate(
         "calibrated": isinstance(model, CalibratedClassifierCV),
         "calibration_method": "sigmoid" if isinstance(model, CalibratedClassifierCV) else None,
         "augmented_train_rows": augmented_rows,
+        "aug_sample_weight": float(aug_weight),
+        "class_multipliers": class_multipliers,
         "labels": labels,
         "dev": {
             "num_rows": len(x_dev),
@@ -192,7 +252,11 @@ def train_and_evaluate(
     if save_artifacts:
         joblib.dump(model, MODEL_PATH)
         joblib.dump(vectorizer, VECTORIZER_PATH)
-        logger.info("Saved model to %s and vectorizer to %s", MODEL_PATH, VECTORIZER_PATH)
+        THRESHOLDS_PATH.write_text(
+            json.dumps({"class_multipliers": class_multipliers}, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        logger.info("Saved model to %s, vectorizer to %s, and thresholds to %s", MODEL_PATH, VECTORIZER_PATH, THRESHOLDS_PATH)
     else:
         logger.info("Dry run complete; pass --train to overwrite saved .joblib artifacts.")
 

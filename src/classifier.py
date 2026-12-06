@@ -1,13 +1,15 @@
 """SVM + TF-IDF severity classifier wrapper."""
 
+import json
 import logging
 import math
 from pathlib import Path
 import joblib
 
-from src.config import MODEL_PATH, PROJECT_ROOT, VECTORIZER_PATH
+from src.config import MODEL_PATH, PROJECT_ROOT, THRESHOLDS_PATH, VECTORIZER_PATH
 from src.features import CRITICAL_LEXICON, _count_lexicon_hits
 from src.guardrails import apply_safety_rules
+from src.nlp_insights import analyze_nlp_insights
 from src.preprocessing import clean_text
 
 logger = logging.getLogger(__name__)
@@ -32,12 +34,32 @@ class DisasterSeverityClassifier:
         self,
         model_path: str | Path = MODEL_PATH,
         vectorizer_path: str | Path = VECTORIZER_PATH,
+        thresholds_path: str | Path | None = THRESHOLDS_PATH,
     ) -> None:
         self.model_path = self._resolve_artifact(model_path)
         self.vectorizer_path = self._resolve_artifact(vectorizer_path)
         self.model = joblib.load(self.model_path)
         self.vectorizer = joblib.load(self.vectorizer_path)
+        self.class_multipliers: dict[str, float] = self._load_thresholds(thresholds_path)
         logger.info("Loaded SVM model (%s) and vectorizer (%s)", self.model_path.name, self.vectorizer_path.name)
+
+    @staticmethod
+    def _load_thresholds(path: str | Path | None) -> dict[str, float]:
+        if path is None:
+            return {}
+        p = Path(path)
+        if not p.is_file():
+            p = PROJECT_ROOT / p
+        if not p.is_file():
+            return {}
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            mults = data.get("class_multipliers") if isinstance(data, dict) else None
+            if isinstance(mults, dict):
+                return {str(k): float(v) for k, v in mults.items() if isinstance(v, (int, float)) and v > 0}
+        except Exception as exc:
+            logger.warning("Could not load thresholds from %s: %s", p, exc)
+        return {}
 
     @staticmethod
     def _resolve_artifact(path: str | Path) -> Path:
@@ -90,6 +112,11 @@ class DisasterSeverityClassifier:
                 cls: math.log(max(prob, 1e-12))
                 for cls, prob in probabilities.items()
             }
+            if self.class_multipliers:
+                severity = max(
+                    probabilities.keys(),
+                    key=lambda cls: probabilities[cls] * self.class_multipliers.get(cls, 1.0),
+                )
 
         matched_word = 0
         matched_subword = 0
@@ -117,6 +144,8 @@ class DisasterSeverityClassifier:
             (matched_total < 15) or (matched_word == 0) or (top_prob < 0.55) or hazard_vs_low
         )
 
+        nlp_insights = analyze_nlp_insights(text, severity=severity)
+
         return {
             "severity": severity,
             "model_severity": model_severity,
@@ -131,4 +160,5 @@ class DisasterSeverityClassifier:
                 "total": matched_total,
             },
             "low_confidence": low_confidence,
+            "nlp_insights": nlp_insights,
         }

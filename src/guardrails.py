@@ -143,11 +143,14 @@ def resolve_severity(
         return llm_severity, None
 
     if svm_severity == "Critical":
-        # Critical may drop to High only when nothing in the post signals distress and the
-        # post itself says the threat is over / never existed. A real call for help ("ช่วยด้วย",
-        # "ติดอยู่", "trapped") keeps Critical whatever Gemini says.
+        # Critical may drop to High when nothing in the post signals distress and the
+        # post itself says the threat is over / never existed — or when strong figurative
+        # metaphor cues are present with no physical disaster cues.
+        from src.nlp_insights import is_likely_metaphor
+
+        figurative_ok = code == "figurative" and is_likely_metaphor(text)
         distress_level, _ = urgency_keywords(text)
-        if distress_level == "Critical" or code not in CRITICAL_DOWNGRADE_REASONS:
+        if not figurative_ok and (distress_level == "Critical" or code not in CRITICAL_DOWNGRADE_REASONS):
             return svm_severity, (
                 f"Gemini เสนอให้ลดเป็น {llm_severity} แต่ระบบไม่ลดระดับ Critical โดยอัตโนมัติ"
             )
@@ -263,8 +266,14 @@ def urgency_keywords(text: str) -> tuple[str | None, list[str]]:
 def apply_safety_rules(severity: str, text: str) -> tuple[str, bool, list[str]]:
     """Raise (never lower) the severity when distress keywords are present.
 
+    Skips escalation for clear figurative metaphors with no physical disaster cues
+    (e.g. "งานท่วมหัวเอาตัวไม่รอดแล้ว ช่วยด้วย").
     Returns (final_severity, rule_override, matched_keywords).
     """
+    from src.nlp_insights import is_likely_metaphor
+
+    if is_likely_metaphor(text):
+        return severity, False, []
     rule_level, keywords = urgency_keywords(text)
     if rule_level and severity in SEVERITY_ORDER and (
         SEVERITY_ORDER.index(rule_level) > SEVERITY_ORDER.index(severity)

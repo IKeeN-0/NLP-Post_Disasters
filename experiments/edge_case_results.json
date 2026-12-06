@@ -1,7 +1,7 @@
 {
   "total": 20,
-  "svm_hits": 14,
-  "svm_accuracy": 0.7,
+  "svm_hits": 16,
+  "svm_accuracy": 0.8,
   "hybrid_enabled": false,
   "hybrid_hits": null,
   "hybrid_accuracy": null,
@@ -47,11 +47,11 @@
       "text": "สารเคมีรั่วไหลในนิคมอุตสาหกรรม มีกลิ่นฉุนแสบตา คนเริ่มหมดสติ",
       "svm_severity": "Critical",
       "svm_correct": true,
-      "low_confidence": true,
+      "low_confidence": false,
       "matched_features": {
         "word": 7,
-        "subword": 49,
-        "total": 56
+        "subword": 48,
+        "total": 55
       }
     },
     {
@@ -95,7 +95,7 @@
       "text": "น้ำท่วมมิดหลังคาแล้ว ช่วยที อยู่บนหลังคา 4 คน มีเด็กเล็ก",
       "svm_severity": "Critical",
       "svm_correct": true,
-      "low_confidence": false,
+      "low_confidence": true,
       "matched_features": {
         "word": 12,
         "subword": 80,
@@ -111,7 +111,7 @@
       "text": "ตึกถล่ม!! คนติดอยู่ข้างใน",
       "svm_severity": "Critical",
       "svm_correct": true,
-      "low_confidence": false,
+      "low_confidence": true,
       "matched_features": {
         "word": 11,
         "subword": 43,
@@ -147,8 +147,8 @@
       "low_confidence": false,
       "matched_features": {
         "word": 9,
-        "subword": 57,
-        "total": 66
+        "subword": 58,
+        "total": 67
       }
     },
     {
@@ -159,8 +159,8 @@
         "High"
       ],
       "text": "น้ำเข้ามาในบ้านถึงเอวแล้ว ไฟดับหมด โทรหาใครไม่ติดเลย",
-      "svm_severity": "Low",
-      "svm_correct": false,
+      "svm_severity": "High",
+      "svm_correct": true,
       "low_confidence": true,
       "matched_features": {
         "word": 19,
@@ -212,8 +212,8 @@
       "low_confidence": true,
       "matched_features": {
         "word": 15,
-        "subword": 89,
-        "total": 104
+        "subword": 90,
+        "total": 105
       }
     },
     {
@@ -271,8 +271,8 @@
         "Low"
       ],
       "text": "งานท่วมหัวเอาตัวไม่รอดแล้ว ช่วยด้วย",
-      "svm_severity": "Critical",
-      "svm_correct": false,
+      "svm_severity": "Low",
+      "svm_correct": true,
       "low_confidence": true,
       "matched_features": {
         "word": 7,
@@ -305,7 +305,7 @@
       "text": "เปิดรับบริจาคข้าวกล่อง น้ำดื่ม และเสื้อชูชีพ ส่งไปช่วยผู้ประสบภัยน้ำท่วมเชียงรายครับ",
       "svm_severity": "Medium",
       "svm_correct": true,
-      "low_confidence": true,
+      "low_confidence": false,
       "matched_features": {
         "word": 17,
         "subword": 139,
@@ -321,7 +321,7 @@
       "text": "ต้องการอาสาสมัครช่วยแพ็คถุงยังชีพที่ศาลาประชาคมพรุ่งนี้ 9 โมงเช้า",
       "svm_severity": "Medium",
       "svm_correct": true,
-      "low_confidence": true,
+      "low_confidence": false,
       "matched_features": {
         "word": 11,
         "subword": 102,

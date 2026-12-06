@@ -246,6 +246,7 @@ def classify(req: ClassifyRequest):
         "probabilities": pred["probabilities"],
         "matched_features": pred["matched_features"],
         "low_confidence": bool(pred["low_confidence"] or input_warnings),
+        "nlp_insights": pred.get("nlp_insights"),
         "emergency_contacts": get_emergency_contacts_list(pred["severity"]),
         "latency_ms": latency_ms,
     }

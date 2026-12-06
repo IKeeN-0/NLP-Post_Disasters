@@ -203,6 +203,45 @@
           </div>
         </article>
 
+        <!-- 1.5 NLP Insights (Sentiment / Emotion / Panic / Intent / Entities) -->
+        <article id="insights-card" class="surface insights-card hidden" aria-label="วิเคราะห์อารมณ์และบริบท">
+          <div class="block-header">
+            <h2 class="block-title">วิเคราะห์อารมณ์และบริบท</h2>
+            <span id="insights-source-pill" class="insights-source-pill">วิเคราะห์เบื้องต้น</span>
+          </div>
+
+          <div class="insights-grid">
+            <div class="insight-item">
+              <span class="insight-label">แนวโน้มอารมณ์ (Sentiment)</span>
+              <span id="insight-sentiment" class="insight-pill">—</span>
+            </div>
+            <div class="insight-item">
+              <span class="insight-label">อารมณ์หลัก (Emotion)</span>
+              <span id="insight-emotion" class="insight-value">—</span>
+            </div>
+            <div class="insight-item">
+              <span class="insight-label">เจตนาโพสต์ (Intent)</span>
+              <span id="insight-intent" class="insight-value">—</span>
+            </div>
+            <div class="insight-item">
+              <span class="insight-label">ประเภทภัย (Disaster)</span>
+              <span id="insight-disaster" class="insight-value">—</span>
+            </div>
+          </div>
+
+          <div class="panic-meter">
+            <div class="panic-meter-head">
+              <span class="insight-label">ระดับความตื่นตระหนก / เร่งด่วน (Panic Score)</span>
+              <span id="insight-panic-value" class="panic-value">0%</span>
+            </div>
+            <div class="panic-track" aria-hidden="true">
+              <div id="insight-panic-bar" class="panic-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div id="insight-entities" class="insight-entities hidden"></div>
+        </article>
+
         <!-- 2. Hotlines -->
         <article id="emergency-section" class="surface hidden" aria-label="สายด่วนฉุกเฉิน">
           <div class="block-header">

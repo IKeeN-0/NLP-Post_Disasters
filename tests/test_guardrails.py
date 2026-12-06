@@ -156,6 +156,18 @@ class TestSafetyRules(unittest.TestCase):
         self.assertEqual(urgency_keywords("ออกไม่ได้ ติดอยู่ในบ้าน")[0], "Critical")
         self.assertEqual(urgency_keywords("ช่วยด้วยยยยย")[0], "Critical")
 
+    def test_metaphor_does_not_escalate_to_critical(self):
+        self.assertEqual(
+            apply_safety_rules("Low", "งานท่วมหัวเอาตัวไม่รอดแล้ว ช่วยด้วย"),
+            ("Low", False, []),
+        )
+        # Figurative metaphor with explicit evidence can lower Critical by 1 level
+        final, note = resolve_severity(
+            "Critical", "Low", "figurative", "งานท่วมหัว", "งานท่วมหัวเอาตัวไม่รอดแล้ว ช่วยด้วย"
+        )
+        self.assertEqual(final, "High")
+        self.assertIsNotNone(note)
+
 
 class TestCheckInput(unittest.TestCase):
     def test_rejects_unanalysable(self):

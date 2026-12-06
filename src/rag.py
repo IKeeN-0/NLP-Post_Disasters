@@ -33,6 +33,7 @@ from src.guardrails import (
     resolve_severity,
 )
 from src.hybrid_retriever import HybridManualRetriever
+from src.nlp_insights import analyze_nlp_insights, merge_gemini_insights
 
 if TYPE_CHECKING:
     from src.classifier import DisasterSeverityClassifier
@@ -118,6 +119,13 @@ class DisasterAdvisor:
         "\"reason_code\": \"รหัสเหตุผลจากรายการด้านบน หรือ \\\"\\\" หากคงระดับเดิม\", "
         "\"evidence\": \"วลีจากข้อความแจ้งเหตุ หรือ \\\"\\\"\", "
         "\"override_reason\": \"เหตุผลสั้นๆ ภาษาไทยหากปรับระดับ หรือ \\\"\\\" หากคงระดับเดิม\", "
+        "\"sentiment\": \"Negative|Neutral|Positive\", "
+        "\"emotion\": \"Panic / Distress|Fear / Anxiety|Sadness / Sympathy|Informative / Neutral|Relief / Gratitude|Frustration / Sarcasm\", "
+        "\"panic_score\": 0, "
+        "\"intent\": \"first_person_sos|eyewitness_report|official_warning|relief_coordination|sympathy_update|metaphor_or_non_disaster\", "
+        "\"disaster_type\": \"flood|earthquake|fire|storm|landslide|chemical_hazard|structural_collapse|other|none\", "
+        "\"locations\": [\"สถานที่ที่กล่าวถึงในโพสต์ (ถ้าไม่มีให้ใส่ [])\"], "
+        "\"needs\": [\"สิ่งที่ต้องการความช่วยเหลือ (ถ้าไม่มีให้ใส่ [])\"], "
         "\"advice\": \"คำแนะนำภาษาไทย\"}}"
     )
 
@@ -468,6 +476,7 @@ class DisasterAdvisor:
         svm_t0 = time.perf_counter()
         pred = self.classifier.predict(text)
         svm_severity = pred["severity"]
+        local_insights = pred.get("nlp_insights") or analyze_nlp_insights(text, severity=svm_severity)
         low_confidence = bool(pred["low_confidence"] or input_warnings)
         emergency_contacts = get_emergency_contacts_list(svm_severity)
         svm_ms = int((time.perf_counter() - svm_t0) * 1000)
@@ -483,6 +492,7 @@ class DisasterAdvisor:
             "probabilities": pred["probabilities"],
             "matched_features": pred["matched_features"],
             "low_confidence": low_confidence,
+            "nlp_insights": local_insights,
             "emergency_contacts": emergency_contacts,
             "stage_ms": svm_ms,
         }
@@ -553,6 +563,7 @@ class DisasterAdvisor:
         severity_guard_note: str | None = None
         advice_guard_notes: list[str] = []
         advice_source = "none"
+        final_insights = local_insights
         if gemini_ok:
             llm_severity, override_reason, advice = self._parse_gemini_json(
                 raw_advice, svm_severity
@@ -563,6 +574,7 @@ class DisasterAdvisor:
             advice, advice_ok, advice_guard_notes = guard_llm_output(advice, manual_context)
             if advice_ok:
                 advice_source = "gemini"
+                final_insights = merge_gemini_insights(local_insights, parsed_json)
                 # Gemini may escalate freely but cannot silently de-escalate (prompt-injection safety).
                 verified_severity, severity_guard_note = resolve_severity(
                     svm_severity, llm_severity, reason_code, evidence, redacted_text
@@ -613,6 +625,7 @@ class DisasterAdvisor:
             "pii_redacted": pii_found,
             "advice_guard_notes": advice_guard_notes,
             "advice_source": advice_source,
+            "nlp_insights": final_insights,
             "emergency_contacts": updated_contacts,
             "advice": advice,
             "gemini_ok": gemini_ok,
@@ -649,6 +662,7 @@ class DisasterAdvisor:
                     "probabilities": event["probabilities"],
                     "matched_features": event["matched_features"],
                     "low_confidence": event["low_confidence"],
+                    "nlp_insights": event.get("nlp_insights"),
                     "emergency_contacts": event["emergency_contacts"],
                 })
             elif stage == "faiss":
@@ -665,6 +679,7 @@ class DisasterAdvisor:
                     "pii_redacted": event["pii_redacted"],
                     "advice_guard_notes": event["advice_guard_notes"],
                     "advice_source": event["advice_source"],
+                    "nlp_insights": event.get("nlp_insights", merged.get("nlp_insights")),
                     "emergency_contacts": event["emergency_contacts"],
                     "advice": event["advice"],
                     "gemini_ok": event["gemini_ok"],

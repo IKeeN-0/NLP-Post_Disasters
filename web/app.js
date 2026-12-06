@@ -111,6 +111,15 @@
       "score-bars",
       "upgrade-analyze-row",
       "btn-upgrade-analyze",
+      "insights-card",
+      "insights-source-pill",
+      "insight-sentiment",
+      "insight-emotion",
+      "insight-intent",
+      "insight-disaster",
+      "insight-panic-value",
+      "insight-panic-bar",
+      "insight-entities",
       "emergency-section",
       "emergency-grid",
       "stream-pending-note",
@@ -737,6 +746,7 @@
 
   function hideAllResultCards() {
     if (dom["severity-card"]) dom["severity-card"].classList.add("hidden");
+    if (dom["insights-card"]) dom["insights-card"].classList.add("hidden");
     if (dom["emergency-section"]) dom["emergency-section"].classList.add("hidden");
     if (dom["advice-section"]) dom["advice-section"].classList.add("hidden");
     if (dom["docs-details"]) dom["docs-details"].classList.add("hidden");
@@ -932,6 +942,7 @@
           assembled.input_warnings = evt.input_warnings || [];
           assembled.severity_overridden = false;
           assembled.override_reason = "";
+          assembled.nlp_insights = evt.nlp_insights || null;
           assembled.emergency_contacts = evt.emergency_contacts || [];
           assembled.latency_ms = evt.stage_ms;
           assembled.stage_timings.svm = evt.stage_ms;
@@ -943,6 +954,7 @@
           setPipelineProgress(lastProgress, true);
 
           renderSeverityBlock(assembled, true, { isStreamingPending: true });
+          renderInsightsCard(assembled.nlp_insights);
           renderEmergencyContacts(assembled.emergency_contacts);
           setPendingNote(
             isWarmingFaiss
@@ -979,6 +991,9 @@
           }
           assembled.severity_overridden = Boolean(evt.severity_overridden);
           assembled.override_reason = String(evt.override_reason || "");
+          if (evt.nlp_insights && typeof evt.nlp_insights === "object") {
+            assembled.nlp_insights = evt.nlp_insights;
+          }
           if (Array.isArray(evt.emergency_contacts)) {
             assembled.emergency_contacts = evt.emergency_contacts;
           }
@@ -1003,6 +1018,7 @@
 
           updateSeverityHeroHeader(assembled);
           renderSeverityNotices(assembled, { isAnalyze: true, isStreamingPending: false });
+          renderInsightsCard(assembled.nlp_insights);
 
           const nextContactsCount = Array.isArray(assembled.emergency_contacts)
             ? assembled.emergency_contacts.length
@@ -1180,6 +1196,7 @@
     syncStepperFromResult(data, isAnalyze ? "analyze" : "classify");
 
     renderSeverityBlock(data, isAnalyze);
+    renderInsightsCard(data.nlp_insights);
     renderEmergencyContacts(data.emergency_contacts);
 
     if (isAnalyze) {
@@ -1197,6 +1214,92 @@
       if (dom["advice-section"]) dom["advice-section"].classList.add("hidden");
       if (dom["docs-details"]) dom["docs-details"].classList.add("hidden");
     }
+  }
+
+  function renderInsightsCard(insights) {
+    const card = dom["insights-card"];
+    if (!card) return;
+    if (!insights || typeof insights !== "object") {
+      card.classList.add("hidden");
+      return;
+    }
+
+    const srcPill = dom["insights-source-pill"];
+    if (srcPill) {
+      const isHybrid = insights.source === "hybrid";
+      srcPill.textContent = isHybrid ? "ตรวจซ้ำด้วย Gemini แล้ว" : "วิเคราะห์เบื้องต้น (Local)";
+      srcPill.classList.toggle("is-hybrid", isHybrid);
+    }
+
+    const sent = insights.sentiment || {};
+    const sentEl = dom["insight-sentiment"];
+    if (sentEl) {
+      const label = String(sent.label || "Neutral");
+      const thLabel = String(sent.th_label || label);
+      const score = typeof sent.score === "number" ? " (" + (sent.score >= 0 ? "+" : "") + sent.score.toFixed(2) + ")" : "";
+      sentEl.textContent = thLabel + score;
+      sentEl.className = "insight-pill sent-" + label.toLowerCase();
+    }
+
+    const emo = insights.emotion || {};
+    if (dom["insight-emotion"]) {
+      dom["insight-emotion"].textContent = String(emo.th_label || emo.label || "—");
+    }
+
+    const intent = insights.intent || {};
+    if (dom["insight-intent"]) {
+      dom["insight-intent"].textContent = String(intent.th_label || intent.code || "—");
+    }
+
+    const dtype = insights.disaster_type || {};
+    if (dom["insight-disaster"]) {
+      dom["insight-disaster"].textContent = String(dtype.th_label || dtype.code || "—");
+    }
+
+    const panic = Math.max(0, Math.min(100, Number(emo.panic_score) || 0));
+    if (dom["insight-panic-value"]) {
+      dom["insight-panic-value"].textContent = panic + "%";
+    }
+    if (dom["insight-panic-bar"]) {
+      dom["insight-panic-bar"].style.width = panic + "%";
+      let panicClass = "panic-low";
+      if (panic >= 70) panicClass = "panic-high";
+      else if (panic >= 45) panicClass = "panic-mid";
+      else if (panic >= 25) panicClass = "panic-mild";
+      dom["insight-panic-bar"].className = "panic-fill " + panicClass;
+    }
+
+    const entEl = dom["insight-entities"];
+    if (entEl) {
+      const entities = insights.entities || {};
+      const groups = [
+        { key: "locations", prefix: "สถานที่" },
+        { key: "vulnerable_groups", prefix: "กลุ่มเปราะบาง" },
+        { key: "needs", prefix: "ความต้องการ" },
+      ];
+      const tags = [];
+      for (const g of groups) {
+        const vals = Array.isArray(entities[g.key]) ? entities[g.key] : [];
+        for (const v of vals) {
+          tags.push(
+            '<span class="entity-tag"><strong>' +
+              escapeHtml(g.prefix) +
+              ":</strong> " +
+              escapeHtml(v) +
+              "</span>"
+          );
+        }
+      }
+      if (tags.length > 0) {
+        entEl.innerHTML = tags.join("");
+        entEl.classList.remove("hidden");
+      } else {
+        entEl.innerHTML = "";
+        entEl.classList.add("hidden");
+      }
+    }
+
+    revealElement(card);
   }
 
   function updateSeverityHeroHeader(data) {

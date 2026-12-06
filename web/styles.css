@@ -1572,3 +1572,152 @@ summary:focus-visible {
   border-style: dashed;
   color: var(--ink-muted);
 }
+
+/* NLP Insights Card (Sentiment, Emotion, Panic, Intent, Entities) */
+.insights-card {
+  padding: 16px 20px;
+}
+
+.insights-source-pill {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.insights-source-pill.is-hybrid {
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+
+.insights-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin-top: 10px;
+}
+
+.insight-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.insight-label {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.insight-value {
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.insight-pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.insight-pill.sent-negative {
+  background: var(--critical-bg);
+  border-color: var(--critical-border);
+  color: var(--critical-fg);
+}
+
+.insight-pill.sent-positive {
+  background: var(--low-bg);
+  border-color: var(--low-border);
+  color: var(--low-fg);
+}
+
+.insight-pill.sent-neutral {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+  color: var(--ink-secondary);
+}
+
+.panic-meter {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.panic-meter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.panic-value {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.panic-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  overflow: hidden;
+}
+
+.panic-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--low-bar);
+  transition: width 0.25s ease, background-color 0.25s ease;
+}
+
+.panic-fill.panic-high { background: var(--critical-bar); }
+.panic-fill.panic-mid { background: var(--high-bar); }
+.panic-fill.panic-mild { background: var(--medium-bar); }
+.panic-fill.panic-low { background: var(--low-bar); }
+
+.insight-entities {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.entity-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+  color: var(--ink-secondary);
+}
+
+.entity-tag strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+@media (max-width: 560px) {
+  .insights-grid {
+    grid-template-columns: 1fr;
+  }
+}

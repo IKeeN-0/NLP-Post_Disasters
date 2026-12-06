@@ -7,6 +7,7 @@ from pathlib import Path
 PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
 MODEL_PATH: Path = PROJECT_ROOT / "best_svm_model.joblib"
 VECTORIZER_PATH: Path = PROJECT_ROOT / "best_vectorizer.joblib"
+THRESHOLDS_PATH: Path = PROJECT_ROOT / "best_thresholds.json"
 FAISS_INDEX_DIR: Path = PROJECT_ROOT / "faiss_disaster_index"
 DATASET_DIR: Path = PROJECT_ROOT / "Dataset" / "crisis_datasets_benchmarks_v1.0" / "data"
 MANUALS_DIR: Path = PROJECT_ROOT / "manuals"
