@@ -69,6 +69,7 @@
       "status-faiss-sr",
       "status-gemini",
       "status-gemini-sr",
+      "status-summary",
       "theme-toggle",
       "theme-icon-sun",
       "theme-icon-moon",
@@ -424,8 +425,8 @@
 
     if (!isAnalyze) {
       setStepState("svm", "done", formatLatency(result.latency_ms), "");
-      setStepState("faiss", "skipped", "ข้าม", "โหมดประเมินเร็ว (SVM)");
-      setStepState("gemini", "skipped", "ข้าม", "โหมดประเมินเร็ว (SVM)");
+      setStepState("faiss", "skipped", "ข้าม", "ประเมินระดับอย่างเดียว");
+      setStepState("gemini", "skipped", "ข้าม", "ประเมินระดับอย่างเดียว");
       setPipelineProgress(33, false);
       return;
     }
@@ -492,6 +493,22 @@
     if (srEl && srText !== undefined) srEl.textContent = srText;
   }
 
+  function updateStatusSummary() {
+    const items = [dom["status-svm"], dom["status-faiss"], dom["status-gemini"]].filter(Boolean);
+    const has = (cls) => items.some((el) => el.classList.contains(cls));
+    let label = "พร้อมใช้งาน";
+    if (dom["status-svm"] && dom["status-svm"].classList.contains("status-error")) {
+      label = "ออฟไลน์";
+    } else if (has("status-error") || has("status-warn")) {
+      label = "ใช้งานได้บางส่วน";
+    }
+    if (dom["status-summary"]) dom["status-summary"].textContent = label;
+    if (dom["status-cluster"]) {
+      dom["status-cluster"].title =
+        items.map((el) => el.title).filter(Boolean).join("\n") + "\n(คลิกเพื่อตรวจสอบใหม่)";
+    }
+  }
+
   async function pollHealth(manual = false) {
     if (state.healthTimerId) {
       window.clearTimeout(state.healthTimerId);
@@ -511,20 +528,20 @@
       setStatusDot(
         dom["status-svm"],
         data.svm_ready ? "ok" : "error",
-        data.svm_ready ? "SVM: พร้อมใช้งาน" : "SVM: ไม่พร้อมใช้งาน",
+        data.svm_ready ? "ตัวประเมินระดับ: พร้อม" : "ตัวประเมินระดับ: ไม่พร้อม",
         dom["status-svm-sr"],
         data.svm_ready ? "พร้อมใช้งาน" : "ไม่พร้อมใช้งาน"
       );
 
       if (data.faiss_ready) {
-        setStatusDot(dom["status-faiss"], "ok", "FAISS: พร้อมใช้งาน", dom["status-faiss-sr"], "พร้อมใช้งาน");
+        setStatusDot(dom["status-faiss"], "ok", "คลังคู่มือ: พร้อม", dom["status-faiss-sr"], "พร้อมใช้งาน");
       } else if (data.faiss_loading) {
-        setStatusDot(dom["status-faiss"], "warn", "FAISS: กำลังโหลดดัชนี...", dom["status-faiss-sr"], "กำลังโหลดดัชนี");
+        setStatusDot(dom["status-faiss"], "warn", "คลังคู่มือ: กำลังโหลด...", dom["status-faiss-sr"], "กำลังโหลดดัชนี");
         nextIntervalMs = 2500;
       } else if (data.faiss_error) {
-        setStatusDot(dom["status-faiss"], "error", "FAISS: " + String(data.faiss_error), dom["status-faiss-sr"], "เกิดข้อผิดพลาด");
+        setStatusDot(dom["status-faiss"], "error", "คลังคู่มือ: " + String(data.faiss_error), dom["status-faiss-sr"], "เกิดข้อผิดพลาด");
       } else {
-        setStatusDot(dom["status-faiss"], "idle", "FAISS: โหลดเมื่อใช้งาน", dom["status-faiss-sr"], "พร้อมโหลดเมื่อใช้งาน");
+        setStatusDot(dom["status-faiss"], "idle", "คลังคู่มือ: โหลดเมื่อใช้งาน", dom["status-faiss-sr"], "พร้อมโหลดเมื่อใช้งาน");
       }
 
       const modelSuffix = data.model_name ? " (" + data.model_name + ")" : "";
@@ -532,12 +549,13 @@
         dom["status-gemini"],
         data.gemini_configured ? "ok" : "warn",
         data.gemini_configured
-          ? "Gemini: พร้อมใช้งาน" + modelSuffix
-          : "Gemini: ยังไม่ได้ตั้งค่า API Key" + modelSuffix,
+          ? "ผู้ช่วยสรุปคำแนะนำ: พร้อม" + modelSuffix
+          : "ผู้ช่วยสรุปคำแนะนำ: ยังไม่ได้ตั้งค่า API Key" + modelSuffix,
         dom["status-gemini-sr"],
         data.gemini_configured ? "พร้อมใช้งาน" : "ยังไม่ได้ตั้งค่า API Key"
       );
 
+      updateStatusSummary();
       if (manual) showToast("อัปเดตสถานะระบบแล้ว");
     } catch {
       state.healthState.faiss_loading = false;
@@ -546,6 +564,7 @@
       setStatusDot(dom["status-faiss"], "error", "ไม่สามารถเชื่อมต่อ /api/health", dom["status-faiss-sr"], "ออฟไลน์");
       setStatusDot(dom["status-gemini"], "error", "ไม่สามารถเชื่อมต่อ /api/health", dom["status-gemini-sr"], "ออฟไลน์");
       nextIntervalMs = 8000;
+      updateStatusSummary();
       if (manual) showToast("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้");
     } finally {
       state.healthTimerId = window.setTimeout(() => pollHealth(false), nextIntervalMs);
@@ -583,7 +602,14 @@
     if (!container) return;
     container.innerHTML = "";
 
-    for (const ex of state.examples) {
+    // Thai examples first; show a few and keep the rest behind one chip.
+    const VISIBLE_EXAMPLES = 4;
+    const ordered = state.examples
+      .slice()
+      .sort((a, b) => (a.lang === "EN" ? 1 : 0) - (b.lang === "EN" ? 1 : 0));
+    const shown = state.showAllExamples ? ordered : ordered.slice(0, VISIBLE_EXAMPLES);
+
+    for (const ex of shown) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "example-btn" + (state.selectedExampleId === ex.id ? " is-active" : "");
@@ -605,6 +631,19 @@
       });
 
       container.appendChild(btn);
+    }
+
+    if (!state.showAllExamples && ordered.length > VISIBLE_EXAMPLES) {
+      const more = document.createElement("button");
+      more.type = "button";
+      more.className = "example-btn example-more";
+      more.textContent = "+" + (ordered.length - VISIBLE_EXAMPLES);
+      more.title = "แสดงตัวอย่างทั้งหมด";
+      more.addEventListener("click", () => {
+        state.showAllExamples = true;
+        renderExamples();
+      });
+      container.appendChild(more);
     }
   }
 
@@ -713,6 +752,7 @@
       hideAllResultCards();
       if (dom["results-container"]) dom["results-container"].classList.add("hidden");
       if (dom["empty-state"]) dom["empty-state"].classList.remove("hidden");
+      if (dom["pipeline-stepper"]) dom["pipeline-stepper"].classList.add("hidden");
       resetPipelineIdle();
     }
   }
@@ -841,7 +881,7 @@
     setStepState("faiss", "idle", "รอ", "");
     setStepState("gemini", "idle", "รอ", "");
     setPipelineProgress(16, true);
-    setPendingNote("กำลังประเมินระดับความรุนแรงด้วย SVM...");
+    setPendingNote("กำลังประเมินระดับความรุนแรง...");
 
     const response = await fetch("/api/analyze/stream", {
       method: "POST",
@@ -886,6 +926,10 @@
           assembled.probabilities = evt.probabilities;
           assembled.matched_features = evt.matched_features || null;
           assembled.low_confidence = Boolean(evt.low_confidence);
+          assembled.model_severity = evt.model_severity || evt.severity;
+          assembled.rule_override = Boolean(evt.rule_override);
+          assembled.matched_keywords = evt.matched_keywords || [];
+          assembled.input_warnings = evt.input_warnings || [];
           assembled.severity_overridden = false;
           assembled.override_reason = "";
           assembled.emergency_contacts = evt.emergency_contacts || [];
@@ -902,8 +946,8 @@
           renderEmergencyContacts(assembled.emergency_contacts);
           setPendingNote(
             isWarmingFaiss
-              ? "กำลังโหลดดัชนี FAISS ครั้งแรกและค้นหาคู่มือ..."
-              : "กำลังค้นหาคู่มือที่เกี่ยวข้องจาก FAISS..."
+              ? "กำลังเปิดคลังคู่มือครั้งแรกและค้นหา..."
+              : "กำลังค้นหาคู่มือที่เกี่ยวข้อง..."
           );
         } else if (evt.stage === "faiss") {
           assembled.retrieved_docs = evt.retrieved_docs || [];
@@ -922,7 +966,7 @@
           setPipelineProgress(lastProgress, true);
 
           renderManualDocs(assembled.retrieved_docs);
-          setPendingNote("กำลังสรุปแนวทางรับมือด้วย Gemini...");
+          setPendingNote("กำลังสรุปสิ่งที่ควรทำ...");
         } else if (evt.stage === "done") {
           receivedDone = true;
           const prevContactsCount = Array.isArray(assembled.emergency_contacts)
@@ -939,6 +983,9 @@
             assembled.emergency_contacts = evt.emergency_contacts;
           }
           assembled.advice = evt.advice || "";
+          assembled.advice_guard_notes = evt.advice_guard_notes || [];
+          assembled.severity_guard_note = evt.severity_guard_note || null;
+          assembled.pii_redacted = evt.pii_redacted || [];
           assembled.gemini_ok = evt.gemini_ok !== false;
           assembled.gemini_error = evt.gemini_error || null;
           assembled.latency_ms = typeof evt.latency_ms === "number" ? evt.latency_ms : assembled.latency_ms;
@@ -1036,10 +1083,10 @@
 
   async function runClassify(rawText, requestId, controller) {
     setStepState("svm", "active", "กำลังประเมิน...", "");
-    setStepState("faiss", "skipped", "ข้าม", "โหมดประเมินเร็ว (SVM)");
-    setStepState("gemini", "skipped", "ข้าม", "โหมดประเมินเร็ว (SVM)");
+    setStepState("faiss", "skipped", "ข้าม", "ประเมินระดับอย่างเดียว");
+    setStepState("gemini", "skipped", "ข้าม", "ประเมินระดับอย่างเดียว");
     setPipelineProgress(16, true);
-    setPendingNote("กำลังประเมินระดับความรุนแรงด้วย SVM...");
+    setPendingNote("กำลังประเมินระดับความรุนแรง...");
 
     const response = await fetch("/api/classify", {
       method: "POST",
@@ -1089,6 +1136,7 @@
 
     showInputError("");
     if (dom["empty-state"]) dom["empty-state"].classList.add("hidden");
+    if (dom["pipeline-stepper"]) dom["pipeline-stepper"].classList.remove("hidden");
     if (dom["results-container"]) dom["results-container"].classList.remove("hidden");
     hideAllResultCards();
 
@@ -1164,6 +1212,10 @@
       dom["severity-th-label"].textContent = meta.thLabel;
     }
 
+    if (dom["severity-card"]) {
+      dom["severity-card"].setAttribute("data-tier", tier);
+    }
+
     if (dom["latency-pill"]) {
       dom["latency-pill"].textContent = formatLatency(data.latency_ms);
     }
@@ -1186,10 +1238,17 @@
 
     if (overrideEl && overrideTitleEl && overrideReasonEl) {
       if (isOverridden) {
-        overrideTitleEl.textContent = "ปรับระดับโดย Semantic Verifier: " + svmTier + " → " + verifiedTier;
+        overrideTitleEl.textContent = "ผู้ช่วยตรวจซ้ำและปรับระดับ: " + svmTier + " → " + verifiedTier;
         const reason = String(data.override_reason || "").trim();
         overrideReasonEl.textContent = reason;
         overrideReasonEl.classList.toggle("hidden", !reason);
+        overrideEl.classList.remove("hidden");
+      } else if (data.rule_override && data.model_severity && normalizeTier(data.model_severity) !== verifiedTier) {
+        overrideTitleEl.textContent =
+          "ยกระดับเพื่อความปลอดภัย: " + normalizeTier(data.model_severity) + " → " + verifiedTier;
+        const kws = Array.isArray(data.matched_keywords) ? data.matched_keywords.slice(0, 5) : [];
+        overrideReasonEl.textContent = kws.length ? "พบคำบ่งชี้อันตราย: " + kws.join(", ") : "";
+        overrideReasonEl.classList.toggle("hidden", kws.length === 0);
         overrideEl.classList.remove("hidden");
       } else {
         overrideEl.classList.add("hidden");
@@ -1200,18 +1259,18 @@
 
     if (oovEl && oovTextEl) {
       if (data.low_confidence === true) {
-        const mf = data.matched_features;
-        const total = mf && typeof mf.total === "number" ? mf.total : null;
-        const detail = total !== null ? "คำนอกชุดข้อมูล · matched " + total + " features" : "คำนอกชุดข้อมูล";
-        let suffix = "แนะนำวิเคราะห์ด้วย Gemini";
+        let suffix = "กด วิเคราะห์ เพื่อให้ผู้ช่วยตรวจซ้ำ";
         if (options.isStreamingPending) {
-          suffix = "กำลังตรวจสอบความหมายด้วย Gemini...";
+          suffix = "กำลังให้ผู้ช่วยตรวจซ้ำ...";
         } else if (isOverridden) {
-          suffix = "ตรวจสอบและปรับระดับด้วย Gemini แล้ว";
+          suffix = "ผู้ช่วยตรวจซ้ำและปรับระดับแล้ว";
         } else if (options.isAnalyze && data.gemini_ok !== false) {
-          suffix = "ตรวจสอบความหมายด้วย Gemini แล้ว";
+          suffix = "ผู้ช่วยตรวจซ้ำแล้ว";
         }
-        oovTextEl.textContent = "ความมั่นใจ SVM ต่ำ (" + detail + ") — " + suffix;
+        const inputWarnings = Array.isArray(data.input_warnings) ? data.input_warnings : [];
+        oovTextEl.textContent =
+          (inputWarnings.length ? inputWarnings.join(" · ") + " — " : "") +
+          "ระบบไม่ค่อยมั่นใจกับข้อความนี้ — " + suffix;
         oovEl.classList.remove("hidden");
       } else {
         oovEl.classList.add("hidden");
@@ -1352,17 +1411,31 @@
         const isRateLimit = /429|RESOURCE_EXHAUSTED|quota|rate\s*limit/i.test(errRaw);
         if (warningTitle) {
           warningTitle.textContent = isRateLimit
-            ? "Gemini API ถูกจำกัดอัตราการใช้งานชั่วคราว (429 Rate Limit)"
-            : "ไม่สามารถสรุปคำแนะนำด้วย Gemini ได้ในขณะนี้";
+            ? "มีผู้ใช้งานมาก ผู้ช่วยสรุปคำแนะนำไม่ว่างชั่วคราว"
+            : "สรุปคำแนะนำไม่ได้ในขณะนี้";
         }
         warningDetail.textContent = isRateLimit
-          ? "โควตาการใช้งานชั่วคราวเต็ม กรุณารอสักครู่แล้วกดลองใหม่ (ผลประเมินความรุนแรงและสายด่วนฉุกเฉินยังคงใช้งานได้ตามปกติ)"
-          : errRaw || "ยังสามารถดูผลประเมินความรุนแรงและเอกสารคู่มืออ้างอิงด้านล่างได้";
+          ? "รอสักครู่แล้วกดลองใหม่ ระดับความรุนแรง สายด่วน และข้อความจากคู่มือด้านล่างยังใช้ได้ตามปกติ"
+          : "ระดับความรุนแรง สายด่วน และข้อความจากคู่มือด้านล่างยังใช้ได้ตามปกติ";
         warningEl.classList.remove("hidden");
         if (retryAdviceBtn) retryAdviceBtn.classList.remove("hidden");
       } else {
-        warningEl.classList.add("hidden");
-        warningDetail.textContent = "";
+        const guardNotes = []
+          .concat(Array.isArray(data.advice_guard_notes) ? data.advice_guard_notes : [])
+          .concat(data.severity_guard_note ? [data.severity_guard_note] : [])
+          .concat(
+            Array.isArray(data.pii_redacted) && data.pii_redacted.length
+              ? ["ซ่อน" + data.pii_redacted.join("/") + "ของคุณก่อนประมวลผล"]
+              : []
+          );
+        if (guardNotes.length) {
+          if (warningTitle) warningTitle.textContent = "ระบบตรวจความปลอดภัยของคำตอบแล้ว";
+          warningDetail.textContent = guardNotes.join(" · ");
+          warningEl.classList.remove("hidden");
+        } else {
+          warningEl.classList.add("hidden");
+          warningDetail.textContent = "";
+        }
         if (retryAdviceBtn) retryAdviceBtn.classList.add("hidden");
       }
     }
@@ -1390,7 +1463,7 @@
     if (items.length === 0) {
       const empty = document.createElement("p");
       empty.className = "muted-text";
-      empty.textContent = "ไม่มีเอกสารอ้างอิงจาก FAISS";
+      empty.textContent = "ไม่พบเอกสารอ้างอิง";
       listEl.appendChild(empty);
     } else {
       for (const doc of items) {
