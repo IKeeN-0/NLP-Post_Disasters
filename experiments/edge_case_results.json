@@ -1,0 +1,332 @@
+{
+  "total": 20,
+  "svm_hits": 16,
+  "svm_accuracy": 0.8,
+  "hybrid_enabled": false,
+  "hybrid_hits": null,
+  "hybrid_accuracy": null,
+  "cases": [
+    {
+      "id": 1,
+      "category": "OOD",
+      "expected": [
+        "Critical"
+      ],
+      "text": "อุกกาบาตตกที่หอไอ่พี",
+      "svm_severity": "Low",
+      "svm_correct": false,
+      "low_confidence": true,
+      "matched_features": {
+        "word": 5,
+        "subword": 12,
+        "total": 17
+      }
+    },
+    {
+      "id": 2,
+      "category": "OOD",
+      "expected": [
+        "Critical"
+      ],
+      "text": "เขื่อนแตกแล้ว น้ำกำลังทะลักเข้าหมู่บ้าน หนีขึ้นดอยด่วน",
+      "svm_severity": "High",
+      "svm_correct": false,
+      "low_confidence": false,
+      "matched_features": {
+        "word": 10,
+        "subword": 81,
+        "total": 91
+      }
+    },
+    {
+      "id": 3,
+      "category": "OOD",
+      "expected": [
+        "Critical"
+      ],
+      "text": "สารเคมีรั่วไหลในนิคมอุตสาหกรรม มีกลิ่นฉุนแสบตา คนเริ่มหมดสติ",
+      "svm_severity": "Critical",
+      "svm_correct": true,
+      "low_confidence": false,
+      "matched_features": {
+        "word": 7,
+        "subword": 48,
+        "total": 55
+      }
+    },
+    {
+      "id": 4,
+      "category": "OOD",
+      "expected": [
+        "Critical"
+      ],
+      "text": "แผ่นดินยุบเป็นหลุมยักษ์กลางถนน รถตกลงไป 2 คัน",
+      "svm_severity": "Low",
+      "svm_correct": false,
+      "low_confidence": true,
+      "matched_features": {
+        "word": 10,
+        "subword": 50,
+        "total": 60
+      }
+    },
+    {
+      "id": 5,
+      "category": "Typo/Colloq",
+      "expected": [
+        "Critical"
+      ],
+      "text": "ไฟใหม้ตึกข้างๆ ควันดำท่วมเลย ช้วยด้วยยย",
+      "svm_severity": "Critical",
+      "svm_correct": true,
+      "low_confidence": true,
+      "matched_features": {
+        "word": 8,
+        "subword": 37,
+        "total": 45
+      }
+    },
+    {
+      "id": 6,
+      "category": "Colloquial",
+      "expected": [
+        "Critical"
+      ],
+      "text": "น้ำท่วมมิดหลังคาแล้ว ช่วยที อยู่บนหลังคา 4 คน มีเด็กเล็ก",
+      "svm_severity": "Critical",
+      "svm_correct": true,
+      "low_confidence": true,
+      "matched_features": {
+        "word": 12,
+        "subword": 80,
+        "total": 92
+      }
+    },
+    {
+      "id": 7,
+      "category": "Short",
+      "expected": [
+        "Critical"
+      ],
+      "text": "ตึกถล่ม!! คนติดอยู่ข้างใน",
+      "svm_severity": "Critical",
+      "svm_correct": true,
+      "low_confidence": true,
+      "matched_features": {
+        "word": 11,
+        "subword": 43,
+        "total": 54
+      }
+    },
+    {
+      "id": 8,
+      "category": "Mild/Uncert",
+      "expected": [
+        "Medium",
+        "High"
+      ],
+      "text": "แผ่นดินไหวมั้ยเมื่อกี้ โคมไฟแกว่งแรงมาก",
+      "svm_severity": "Low",
+      "svm_correct": false,
+      "low_confidence": false,
+      "matched_features": {
+        "word": 4,
+        "subword": 54,
+        "total": 58
+      }
+    },
+    {
+      "id": 9,
+      "category": "Implicit",
+      "expected": [
+        "Critical"
+      ],
+      "text": "แม่หายใจไม่ออก ควันเต็มห้อง ออกประตูไม่ได้",
+      "svm_severity": "Critical",
+      "svm_correct": true,
+      "low_confidence": false,
+      "matched_features": {
+        "word": 9,
+        "subword": 58,
+        "total": 67
+      }
+    },
+    {
+      "id": 10,
+      "category": "Implicit",
+      "expected": [
+        "Critical",
+        "High"
+      ],
+      "text": "น้ำเข้ามาในบ้านถึงเอวแล้ว ไฟดับหมด โทรหาใครไม่ติดเลย",
+      "svm_severity": "High",
+      "svm_correct": true,
+      "low_confidence": true,
+      "matched_features": {
+        "word": 19,
+        "subword": 75,
+        "total": 94
+      }
+    },
+    {
+      "id": 11,
+      "category": "Implicit",
+      "expected": [
+        "Critical"
+      ],
+      "text": "ติดอยู่ในลิฟต์ตึกชั้น 12 หลังตึกสั่น อากาศเริ่มไม่พอ",
+      "svm_severity": "Critical",
+      "svm_correct": true,
+      "low_confidence": true,
+      "matched_features": {
+        "word": 15,
+        "subword": 67,
+        "total": 82
+      }
+    },
+    {
+      "id": 12,
+      "category": "Negation",
+      "expected": [
+        "Low"
+      ],
+      "text": "ไม่มีผู้บาดเจ็บหรือเสียชีวิตจากเหตุแผ่นดินไหวครั้งนี้ ทุกคนปลอดภัยดี",
+      "svm_severity": "Low",
+      "svm_correct": true,
+      "low_confidence": true,
+      "matched_features": {
+        "word": 21,
+        "subword": 165,
+        "total": 186
+      }
+    },
+    {
+      "id": 13,
+      "category": "FakeNews",
+      "expected": [
+        "Low"
+      ],
+      "text": "ข่าวปลอมนะครับ ไม่ได้มีน้ำท่วมหรือเขื่อนแตกแต่อย่างใด",
+      "svm_severity": "Low",
+      "svm_correct": true,
+      "low_confidence": true,
+      "matched_features": {
+        "word": 15,
+        "subword": 90,
+        "total": 105
+      }
+    },
+    {
+      "id": 14,
+      "category": "Drill",
+      "expected": [
+        "Low"
+      ],
+      "text": "ซ้อมหนีไฟประจำปีที่ตึกคณะ ไม่ใช่ไฟไหม้จริงครับ",
+      "svm_severity": "Low",
+      "svm_correct": true,
+      "low_confidence": false,
+      "matched_features": {
+        "word": 11,
+        "subword": 60,
+        "total": 71
+      }
+    },
+    {
+      "id": 15,
+      "category": "Metaphor",
+      "expected": [
+        "Low"
+      ],
+      "text": "ไฟไหม้ในใจเธอ",
+      "svm_severity": "Low",
+      "svm_correct": true,
+      "low_confidence": false,
+      "matched_features": {
+        "word": 6,
+        "subword": 18,
+        "total": 24
+      }
+    },
+    {
+      "id": 16,
+      "category": "Metaphor",
+      "expected": [
+        "Low"
+      ],
+      "text": "สอบไฟนอลพังพินาศเหมือนโดนระเบิดลง",
+      "svm_severity": "Low",
+      "svm_correct": true,
+      "low_confidence": false,
+      "matched_features": {
+        "word": 8,
+        "subword": 31,
+        "total": 39
+      }
+    },
+    {
+      "id": 17,
+      "category": "Metaphor",
+      "expected": [
+        "Low"
+      ],
+      "text": "งานท่วมหัวเอาตัวไม่รอดแล้ว ช่วยด้วย",
+      "svm_severity": "Low",
+      "svm_correct": true,
+      "low_confidence": true,
+      "matched_features": {
+        "word": 7,
+        "subword": 54,
+        "total": 61
+      }
+    },
+    {
+      "id": 18,
+      "category": "Metaphor",
+      "expected": [
+        "Low"
+      ],
+      "text": "ฝนตกหนักมาก รถติดเหมือนโลกจะแตก",
+      "svm_severity": "Low",
+      "svm_correct": true,
+      "low_confidence": false,
+      "matched_features": {
+        "word": 8,
+        "subword": 51,
+        "total": 59
+      }
+    },
+    {
+      "id": 19,
+      "category": "Relief",
+      "expected": [
+        "Medium"
+      ],
+      "text": "เปิดรับบริจาคข้าวกล่อง น้ำดื่ม และเสื้อชูชีพ ส่งไปช่วยผู้ประสบภัยน้ำท่วมเชียงรายครับ",
+      "svm_severity": "Medium",
+      "svm_correct": true,
+      "low_confidence": false,
+      "matched_features": {
+        "word": 17,
+        "subword": 139,
+        "total": 156
+      }
+    },
+    {
+      "id": 20,
+      "category": "Volunteer",
+      "expected": [
+        "Medium"
+      ],
+      "text": "ต้องการอาสาสมัครช่วยแพ็คถุงยังชีพที่ศาลาประชาคมพรุ่งนี้ 9 โมงเช้า",
+      "svm_severity": "Medium",
+      "svm_correct": true,
+      "low_confidence": false,
+      "matched_features": {
+        "word": 11,
+        "subword": 102,
+        "total": 113
+      }
+    }
+  ]
+}

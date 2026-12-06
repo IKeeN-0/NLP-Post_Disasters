@@ -1,0 +1,1821 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>รายงานการฝึกสอน วิศวกรรมฟีเจอร์ และการประเมินผลโมเดล — NLP-Post_Disasters</title>
+  <meta name="description" content="รายงานการทดลอง วิศวกรรมฟีเจอร์ การปรับเทียบความน่าจะเป็น การเปรียบเทียบโมเดล CPU/GPU การประเมิน RAG และ QA ของโปรเจกต์ NLP-Post_Disasters" />
+
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("eval-report-theme");
+        document.documentElement.setAttribute("data-theme", saved === "dark" ? "dark" : "light");
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+      }
+    })();
+  </script>
+
+  <style>
+    :root {
+      --font-sans: "IBM Plex Sans Thai", "Inter", "Sarabun", "Noto Sans Thai", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      --canvas: #f9fafb;
+      --surface: #ffffff;
+      --surface-subtle: #f3f4f6;
+      --border: #e5e7eb;
+      --border-strong: #d1d5db;
+
+      --ink: #111827;
+      --ink-secondary: #374151;
+      --ink-muted: #6b7280;
+
+      --btn-primary: #111827;
+      --btn-primary-hover: #1f2937;
+      --btn-primary-ink: #ffffff;
+
+      --code-bg: #f3f4f6;
+      --code-border: #e5e7eb;
+
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+
+      --critical-fg: #b91c1c;
+      --critical-bg: #fef2f2;
+      --critical-border: #fecaca;
+      --critical-bar: #dc2626;
+
+      --high-fg: #c2410c;
+      --high-bg: #fff7ed;
+      --high-border: #fed7aa;
+      --high-bar: #ea580c;
+
+      --medium-fg: #1d4ed8;
+      --medium-bg: #eff6ff;
+      --medium-border: #bfdbfe;
+      --medium-bar: #2563eb;
+
+      --low-fg: #047857;
+      --low-bg: #ecfdf5;
+      --low-border: #a7f3d0;
+      --low-bar: #059669;
+
+      --cm-diag-crit: rgba(220, 38, 38, 0.16);
+      --cm-diag-high: rgba(234, 88, 12, 0.16);
+      --cm-diag-med: rgba(37, 99, 235, 0.16);
+      --cm-diag-low: rgba(5, 150, 105, 0.18);
+      --cm-warn: rgba(234, 88, 12, 0.08);
+      --cm-subtle: #f9fafb;
+
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.03);
+      --radius-sm: 6px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+    }
+
+    html[data-theme="dark"] {
+      --canvas: #09090b;
+      --surface: #111114;
+      --surface-subtle: #18181b;
+      --border: #27272a;
+      --border-strong: #3f3f46;
+
+      --ink: #f4f4f5;
+      --ink-secondary: #d4d4d8;
+      --ink-muted: #a1a1aa;
+
+      --btn-primary: #fafafa;
+      --btn-primary-hover: #e4e4e7;
+      --btn-primary-ink: #09090b;
+
+      --code-bg: #18181b;
+      --code-border: #27272a;
+
+      --accent: #60a5fa;
+      --accent-soft: #111e33;
+
+      --critical-fg: #fca5a5;
+      --critical-bg: #2a1215;
+      --critical-border: #5c1d24;
+      --critical-bar: #ef4444;
+
+      --high-fg: #fdba74;
+      --high-bg: #2a180d;
+      --high-border: #5c3114;
+      --high-bar: #f97316;
+
+      --medium-fg: #93c5fd;
+      --medium-bg: #111e33;
+      --medium-border: #1e3a63;
+      --medium-bar: #3b82f6;
+
+      --low-fg: #6ee7b7;
+      --low-bg: #0d261f;
+      --low-border: #164e3d;
+      --low-bar: #10b981;
+
+      --cm-diag-crit: rgba(239, 68, 68, 0.24);
+      --cm-diag-high: rgba(249, 115, 22, 0.24);
+      --cm-diag-med: rgba(59, 130, 246, 0.24);
+      --cm-diag-low: rgba(16, 185, 129, 0.24);
+      --cm-warn: rgba(249, 115, 22, 0.12);
+      --cm-subtle: #141418;
+
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.68;
+      color: var(--ink);
+      background: var(--canvas);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button { font-family: inherit; color: inherit; }
+    a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+    .hidden { display: none !important; }
+
+    /* Topbar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .topbar-brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .topbar-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+    .topbar-sub {
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+    }
+    .topbar-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .toolbar-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .toolbar-btn:hover {
+      background: var(--surface-subtle);
+      border-color: var(--border-strong);
+      color: var(--ink);
+    }
+    .toolbar-btn-primary {
+      background: var(--btn-primary);
+      border-color: var(--btn-primary);
+      color: var(--btn-primary-ink);
+    }
+    .toolbar-btn-primary:hover {
+      background: var(--btn-primary-hover);
+      border-color: var(--btn-primary-hover);
+      color: var(--btn-primary-ink);
+    }
+    .icon-sm { width: 14px; height: 14px; flex-shrink: 0; }
+
+    /* Layout & Sticky TOC */
+    .layout {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 28px 24px 64px;
+      display: grid;
+      grid-template-columns: 235px minmax(0, 1fr);
+      gap: 32px;
+      align-items: start;
+    }
+    .toc-wrap {
+      position: sticky;
+      top: 76px;
+    }
+    .toc-title {
+      margin: 0 0 10px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+    }
+    .toc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .toc-link {
+      display: block;
+      padding: 6px 0 6px 14px;
+      margin-left: -1px;
+      border-left: 2px solid transparent;
+      font-size: 0.81rem;
+      color: var(--ink-muted);
+      text-decoration: none;
+      line-height: 1.4;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+    .toc-link:hover { color: var(--ink); }
+    .toc-link.is-active {
+      color: var(--ink);
+      font-weight: 600;
+      border-left-color: var(--ink);
+    }
+
+    /* Main Content */
+    .doc {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      min-width: 0;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 26px 28px;
+      box-shadow: var(--shadow-xs);
+    }
+    .doc-section { scroll-margin-top: 78px; }
+
+    /* Typography */
+    .hero-eyebrow {
+      display: inline-block;
+      margin-bottom: 10px;
+      padding: 3px 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+    }
+    h1.doc-title {
+      margin: 0 0 12px;
+      font-size: 1.7rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+    }
+    .doc-lead {
+      margin: 0 0 22px;
+      font-size: 0.94rem;
+      color: var(--ink-secondary);
+    }
+    h2.sec-heading {
+      margin: 0 0 14px;
+      font-size: 1.26rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      line-height: 1.35;
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .sec-num {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+    h3.sub-heading {
+      margin: 22px 0 10px;
+      font-size: 1.02rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    p { margin: 0 0 12px; color: var(--ink-secondary); }
+    p:last-child { margin-bottom: 0; }
+    ul, ol { margin: 0 0 14px; padding-left: 22px; color: var(--ink-secondary); }
+    li { margin-bottom: 6px; }
+    li strong, p strong { color: var(--ink); font-weight: 600; }
+    code {
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--code-bg);
+      border: 1px solid var(--code-border);
+      font-family: var(--font-mono);
+      font-size: 0.82em;
+      color: var(--ink);
+      word-break: break-word;
+    }
+
+    /* KPI Strip (6 tiles) */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .kpi-tile {
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--canvas);
+    }
+    .kpi-val {
+      font-family: var(--font-mono);
+      font-size: 1.22rem;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.25;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-val.accent { color: var(--accent); }
+    .kpi-val.good { color: var(--low-fg); }
+    .kpi-label {
+      margin-top: 4px;
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+      line-height: 1.35;
+    }
+
+    /* Callouts & Grids */
+    .callout {
+      margin: 14px 0;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--ink);
+      border-radius: var(--radius-md);
+      background: var(--canvas);
+      font-size: 0.88rem;
+    }
+    .callout-title {
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin: 14px 0;
+    }
+    .panel-box {
+      padding: 16px 18px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--canvas);
+    }
+    .panel-title {
+      margin: 0 0 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      font-size: 0.74rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-critical { color: var(--critical-fg); background: var(--critical-bg); border-color: var(--critical-border); }
+    .badge-high { color: var(--high-fg); background: var(--high-bg); border-color: var(--high-border); }
+    .badge-medium { color: var(--medium-fg); background: var(--medium-bg); border-color: var(--medium-border); }
+    .badge-low { color: var(--low-fg); background: var(--low-bg); border-color: var(--low-border); }
+    .badge-pass { color: var(--low-fg); background: var(--low-bg); border-color: var(--low-border); font-family: var(--font-mono); }
+    .badge-fail { color: var(--critical-fg); background: var(--critical-bg); border-color: var(--critical-border); font-family: var(--font-mono); }
+    .badge-oov { color: var(--high-fg); background: var(--high-bg); border-color: var(--high-border); font-size: 0.68rem; margin-left: 4px; }
+
+    /* Stacked & Horizontal Bars */
+    .stacked-bar {
+      display: flex;
+      height: 30px;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      font-size: 0.74rem;
+      font-weight: 600;
+      margin: 12px 0 14px;
+    }
+    .stacked-seg {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      padding: 0 6px;
+    }
+    .bar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      margin: 12px 0;
+    }
+    .bar-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.82rem;
+      margin-bottom: 4px;
+    }
+    .bar-label { font-weight: 600; color: var(--ink); }
+    .bar-val {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .bar-track {
+      height: 9px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin: 14px 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+      text-align: left;
+    }
+    th, td {
+      padding: 9px 11px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    thead th {
+      background: var(--canvas);
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr.row-highlight td {
+      background: var(--surface-subtle);
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .num {
+      text-align: center;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Confusion Matrix Heatmap */
+    .cm-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin: 12px 0;
+    }
+    .cm-table {
+      width: 100%;
+      min-width: 480px;
+      border-collapse: separate;
+      border-spacing: 5px;
+      font-size: 0.82rem;
+    }
+    .cm-table th {
+      background: transparent;
+      border: none;
+      text-align: center;
+      padding: 6px 4px;
+      color: var(--ink-muted);
+      font-weight: 600;
+    }
+    .cm-table td {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      text-align: center;
+      padding: 11px 6px;
+      font-variant-numeric: tabular-nums;
+    }
+    .cm-main {
+      display: block;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.94rem;
+      color: var(--ink);
+    }
+    .cm-pct {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--ink-secondary);
+      margin-top: 2px;
+    }
+
+    /* SVG Charts */
+    .chart-figure {
+      margin: 14px 0 18px;
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--canvas);
+      overflow-x: auto;
+    }
+    .chart-svg {
+      display: block;
+      width: 100%;
+      min-width: 560px;
+      height: auto;
+      font-family: var(--font-sans);
+    }
+    .chart-caption {
+      margin-top: 8px;
+      font-size: 0.77rem;
+      color: var(--ink-muted);
+      text-align: center;
+    }
+
+    /* Filter Pills for 20 Edge Cases */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 14px 0 10px;
+    }
+    .filter-pill {
+      padding: 5px 11px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--ink-secondary);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .filter-pill:hover {
+      border-color: var(--border-strong);
+      color: var(--ink);
+    }
+    .filter-pill.active {
+      background: var(--btn-primary);
+      border-color: var(--btn-primary);
+      color: var(--btn-primary-ink);
+    }
+
+    .doc-footer {
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      padding-top: 8px;
+    }
+
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; gap: 20px; padding: 20px 16px 48px; }
+      .toc-wrap {
+        position: static;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 16px 18px;
+      }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-col { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .card { padding: 18px 14px; }
+      h1.doc-title { font-size: 1.38rem; }
+    }
+
+    @media print {
+      @page { margin: 14mm 12mm; size: A4 portrait; }
+      html, html[data-theme="dark"], body {
+        --canvas: #ffffff !important;
+        --surface: #ffffff !important;
+        --surface-subtle: #f3f4f6 !important;
+        --border: #d1d5db !important;
+        --border-strong: #9ca3af !important;
+        --ink: #111827 !important;
+        --ink-secondary: #374151 !important;
+        --ink-muted: #4b5563 !important;
+        --btn-primary: #111827 !important;
+        --btn-primary-ink: #ffffff !important;
+        --code-bg: #f3f4f6 !important;
+        --code-border: #d1d5db !important;
+        --accent: #2563eb !important;
+        --critical-fg: #b91c1c !important;
+        --critical-bg: #fef2f2 !important;
+        --high-fg: #c2410c !important;
+        --high-bg: #fff7ed !important;
+        --medium-fg: #1d4ed8 !important;
+        --medium-bg: #eff6ff !important;
+        --low-fg: #047857 !important;
+        --low-bg: #ecfdf5 !important;
+        --cm-diag-crit: rgba(220, 38, 38, 0.14) !important;
+        --cm-diag-high: rgba(234, 88, 12, 0.14) !important;
+        --cm-diag-med: rgba(37, 99, 235, 0.14) !important;
+        --cm-diag-low: rgba(5, 150, 105, 0.16) !important;
+        --cm-subtle: #f9fafb !important;
+        background: #ffffff !important;
+        color: #111827 !important;
+        font-size: 12px;
+      }
+      .topbar, .toc-wrap, .filter-bar { display: none !important; }
+      .layout { display: block; max-width: 100%; padding: 0; }
+      .card { border: 1px solid #d1d5db; box-shadow: none; padding: 14px 16px; margin-bottom: 12px; }
+      .kpi-grid, .two-col, .chart-figure, .callout, .cm-wrap { break-inside: avoid; page-break-inside: avoid; }
+      thead { display: table-header-group; }
+      tr { break-inside: avoid; page-break-inside: avoid; }
+      .edge-row.hidden { display: table-row !important; }
+      .chart-svg { min-width: 0; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar" role="banner">
+    <div class="topbar-inner">
+      <div class="topbar-brand">
+        <span class="topbar-title">NLP-Post_Disasters</span>
+        <span class="topbar-sub">Model Training, Feature Engineering &amp; Evaluation Report</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-print" class="toolbar-btn toolbar-btn-primary" type="button" title="พิมพ์เอกสารหรือบันทึกเป็นไฟล์ PDF">
+          <svg class="icon-sm" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4.5 5.5V2.5H11.5V5.5" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" />
+            <rect x="2.5" y="5.5" width="11" height="5.5" rx="1.2" stroke="currentColor" stroke-width="1.35" />
+            <rect x="4.5" y="9" width="7" height="4.5" fill="var(--surface)" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" />
+          </svg>
+          <span>พิมพ์ / บันทึก PDF</span>
+        </button>
+        <button id="theme-toggle" class="toolbar-btn" type="button" aria-pressed="false" aria-label="สลับโหมดสว่าง / มืด" title="สลับโหมดสี (Light / Dark)">
+          <svg id="theme-icon-moon" class="icon-sm" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M13.2 10.1A5.2 5.2 0 0 1 5.9 2.8a5.2 5.2 0 1 0 7.3 7.3Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+          </svg>
+          <svg id="theme-icon-sun" class="icon-sm hidden" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="2.8" stroke="currentColor" stroke-width="1.4" />
+            <path d="M8 1.8V3.2M8 12.8V14.2M1.8 8H3.2M12.8 8H14.2M3.6 3.6L4.6 4.6M11.4 11.4L12.4 12.4M12.4 3.6L11.4 4.6M4.6 11.4L3.6 12.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+          </svg>
+          <span id="theme-label">Dark</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="toc-wrap" aria-label="สารบัญรายงาน">
+      <div class="toc-title">สารบัญรายงาน</div>
+      <ul class="toc-list">
+        <li><a class="toc-link is-active" href="#sec-summary">1. บทสรุปผู้บริหาร</a></li>
+        <li><a class="toc-link" href="#sec-selection">2. Baseline &amp; การเลือกโมเดล</a></li>
+        <li><a class="toc-link" href="#sec-dataset">3. ชุดข้อมูลและ Augmentation</a></li>
+        <li><a class="toc-link" href="#sec-features">4. วิศวกรรมฟีเจอร์ (55,018)</a></li>
+        <li><a class="toc-link" href="#sec-models">5. การฝึกสอนและ GPU Benchmark</a></li>
+        <li><a class="toc-link" href="#sec-error">6. Per-Class &amp; Confusion Matrix</a></li>
+        <li><a class="toc-link" href="#sec-edge">7. 20 Weird Thai Edge Cases</a></li>
+        <li><a class="toc-link" href="#sec-rag">8. การประเมิน Hybrid RAG</a></li>
+        <li><a class="toc-link" href="#sec-qa">9. การทดสอบซอฟต์แวร์ (62/62)</a></li>
+        <li><a class="toc-link" href="#sec-future">10. ข้อจำกัดและแนวทางต่อยอด</a></li>
+      </ul>
+    </nav>
+
+    <main class="doc" role="main">
+      <!-- Hero & Section 1: Executive Summary -->
+      <section id="sec-summary" class="card doc-section">
+        <span class="hero-eyebrow">KMUTT Computer Science · Technical Evaluation Report</span>
+        <h1 class="doc-title">รายงานการฝึกสอน วิศวกรรมฟีเจอร์ และการประเมินผลโมเดล: NLP-Post_Disasters</h1>
+        <p class="doc-lead">
+          เอกสารฉบับนี้สรุปผลการทดลอง วิศวกรรมฟีเจอร์ กระบวนการฝึกสอนและปรับเทียบความน่าจะเป็น (Probability Calibration)
+          การเปรียบเทียบโมเดลบน CPU และ GPU การวิเคราะห์ความคลาดเคลื่อน (Error Analysis) การประเมินระบบ RAG
+          และการทดสอบคุณภาพซอฟต์แวร์ โดยอ้างอิงตัวเลขจากผลรันจริงใน <code>experiments/*.json</code>, <code>src/</code> และ <code>tests/</code>
+        </p>
+
+        <div class="kpi-grid" aria-label="ตัวชี้วัดหลัก">
+          <div class="kpi-tile">
+            <div class="kpi-val accent">85.97%</div>
+            <div class="kpi-label">Test Accuracy (<code>0.8597</code>)<br />34,730 โพสต์ EN+TH</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-val">0.7561</div>
+            <div class="kpi-label">Test Macro-F1 (Production)<br />Dev Macro-F1 <code>0.7618</code></div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-val good">0.0343</div>
+            <div class="kpi-label">Test ECE (Platt Scaling)<br />Brier Score <code>0.2066</code></div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-val accent">91.67%</div>
+            <div class="kpi-label">Hybrid RAG Hit@3 (11/12)<br />MRR <code>0.9167</code> · 716 chunks</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-val good">90.0%</div>
+            <div class="kpi-label">20 Weird Thai Edge Cases<br />Hybrid (<code>18/20</code>) vs SVM (<code>10/20</code>)</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-val good">62 / 62</div>
+            <div class="kpi-label">Software QA Passed<br />9 ไฟล์ทดสอบ · 0 Warnings</div>
+          </div>
+        </div>
+
+        <h2 class="sec-heading" style="margin-top: 24px;"><span class="sec-num">01</span>บทสรุปผู้บริหาร (Executive Summary)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ด้านการประเมินผล</th>
+                <th>ตัวชี้วัดหลัก (Metric)</th>
+                <th class="num">ผลลัพธ์จริง</th>
+                <th>แหล่งอ้างอิง</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="row-highlight">
+                <td>Production ML (Test Set 34,730)</td>
+                <td>Accuracy / Macro-F1</td>
+                <td class="num">85.97% (0.8597) / 0.7561</td>
+                <td><code>experiments/svm_evaluation.json</code></td>
+              </tr>
+              <tr>
+                <td>Probability Calibration (Test Set)</td>
+                <td>ECE / Multi-class Brier Score</td>
+                <td class="num">0.0343 / 0.2066</td>
+                <td><code>experiments/svm_evaluation.json</code></td>
+              </tr>
+              <tr>
+                <td>GPU Deep Learning Benchmark (T4)</td>
+                <td>Best Test Macro-F1 (<code>xlm-roberta-base</code>)</td>
+                <td class="num">0.7865 (Acc 0.8447)</td>
+                <td><code>experiments/gpu_benchmark_results.json</code></td>
+              </tr>
+              <tr>
+                <td>GPU GBDT Benchmark (T4)</td>
+                <td>Best Test Accuracy (<code>MiniLM + FE + XGBoost</code>)</td>
+                <td class="num">0.8627 (Macro-F1 0.7801)</td>
+                <td><code>experiments/gpu_benchmark_results.json</code></td>
+              </tr>
+              <tr>
+                <td>20 Weird Thai Edge Cases</td>
+                <td>SVM-only vs. Hybrid Gemini Verifier</td>
+                <td class="num">50.0% (10/20) → 90.0% (18/20)</td>
+                <td><code>experiments/edge_case_results.json</code></td>
+              </tr>
+              <tr>
+                <td>Hybrid RAG Retrieval (<code>k=3</code>)</td>
+                <td>Hit@3 / MRR (12 คำถาม EN+TH)</td>
+                <td class="num">91.67% (0.9167) / 0.9167</td>
+                <td><code>experiments/rag_eval_results.json</code></td>
+              </tr>
+              <tr class="row-highlight">
+                <td>Software Quality Assurance</td>
+                <td>Unit, API &amp; Live Server SIT</td>
+                <td class="num">62 / 62 PASS (0 Warnings)</td>
+                <td><code>tests/</code> (9 ไฟล์ทดสอบ)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 2: Baseline, Full Model Comparison & Selection Rationale -->
+      <section id="sec-selection" class="card doc-section">
+        <h2 class="sec-heading"><span class="sec-num">02</span>ภาพรวม Baseline, เปรียบเทียบทุกโมเดลที่ทดลอง และเหตุผลในการเลือกใช้จริง (Model Selection &amp; Rationale)</h2>
+
+        <h3 class="sub-heading">2.1 ระบบจริงใช้โมเดลอะไรบ้าง? (เข้าใจง่ายใน 10 วินาที — ใช้จริง 3 ตัว ทำงานเหมือนทีม 3 คน)</h3>
+        <p>
+          ในระบบที่เปิดใช้งานจริง (Production) ไม่ได้ใช้โมเดลทั้งหมดที่ทดลองในรายงานนี้ แต่คัดเลือกมาเฉพาะ <strong>3 โมเดลที่ทำงานประสานกันเหมือนทีมฉุกเฉิน 3 คน</strong>
+          ส่วนโมเดลอื่นอย่าง <code>XLM-RoBERTa</code>, <code>XGBoost</code>, <code>LightGBM</code>, <code>Random Forest</code> และ <code>Logistic Regression</code> เป็นเพียงโมเดลที่<strong>ทดลองเทียบเพื่อพิสูจน์ผลเท่านั้น (ไม่ได้รันในระบบจริง)</strong>:
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>บทบาท (เปรียบเหมือนทีม 3 คน)</th>
+                <th>โมเดลที่ใช้งานจริง</th>
+                <th>ทำหน้าที่อะไร (ภาษาคน)</th>
+                <th>ผลลัพธ์จริง</th>
+                <th>สถานะ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="row-highlight">
+                <td><strong>1. พยาบาลคัดกรองหน้าห้องฉุกเฉิน</strong><br /><span class="badge badge-critical">Stage 1 · Triage</span></td>
+                <td><strong>SVM</strong> (<code>Calibrated FE + LinearSVC</code> · <code>55,018</code> ฟีเจอร์)</td>
+                <td>อ่านโพสต์แล้วแยกความเร่งด่วน 4 ระดับ (<code>Critical</code> / <code>High</code> / <code>Medium</code> / <code>Low</code>) ทันทีภายในเสี้ยววินาที รันบนคอมพิวเตอร์ทั่วไปได้โดยไม่ต้องมีการ์ดจอ</td>
+                <td>เร็ว <code>~2 ms</code> บน CPU · แม่นยำ <code>85.97%</code> · <code>ECE 0.0343</code></td>
+                <td><span class="badge badge-pass">✅ ใช้งานจริง</span></td>
+              </tr>
+              <tr class="row-highlight">
+                <td><strong>2. บรรณารักษ์ค้นคู่มือ</strong><br /><span class="badge badge-medium">Stage 2 · Hybrid RAG</span></td>
+                <td><strong>MiniLM + FAISS + BM25</strong> (<code>paraphrase-multilingual-MiniLM-L12-v2</code> + <code>716</code> chunks + RRF + <code>1.6x</code> Boost + optional <code>BAAI/bge-reranker-v2-m3</code>)</td>
+                <td>ค้นหาหน้าคู่มือเอาตัวรอดภัยพิบัติไทย-อังกฤษที่ตรงกับเหตุการณ์จริง (น้ำท่วม ไฟไหม้ แผ่นดินไหว) เพื่อให้คำแนะนำอ้างอิงเอกสารได้ ไม่แต่งเรื่องเอง</td>
+                <td>ค้นตรงเป้า <code>Hit@3 91.7%</code> (<code>91.67%</code>) · <code>MRR 0.9167</code></td>
+                <td><span class="badge badge-pass">✅ ใช้งานจริง</span></td>
+              </tr>
+              <tr class="row-highlight">
+                <td><strong>3. ผู้เชี่ยวชาญตรวจซ้ำและสรุปให้ฟัง</strong><br /><span class="badge badge-low">Stage 3 · Advisory</span></td>
+                <td><strong>Google Gemini 3.5 Flash Lite</strong> + Fallback Chain + สายด่วนอัตโนมัติ (<code>1784</code> / <code>1669</code> / <code>191</code> / <code>199</code>)</td>
+                <td>ช่วยตรวจซ้ำประโยคภาษาไทยที่ซับซ้อน (คำเปรียบเปรย ประโยคปฏิเสธ หรือเหตุการณ์แปลกใหม่) แล้วสรุปวิธีเอาตัวรอดเป็นข้อ ๆ พร้อมเบอร์โทรฉุกเฉิน</td>
+                <td>Edge Cases ภาษาไทย <code>90%</code> (<code>18/20</code>) · มี Fallback แม้ API ล่ม</td>
+                <td><span class="badge badge-pass">✅ ใช้งานจริง</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="sub-heading">2.2 Baseline คืออะไร? และ Baseline ของโปรเจกต์นี้คือตัวไหน</h3>
+        <div class="callout">
+          <div class="callout-title">ความหมายของ Baseline (ไม้บรรทัดอ้างอิงมาตรฐาน)</div>
+          <div>
+            <strong>Baseline</strong> คือโมเดลตั้งต้นแบบเรียบง่ายที่สร้างขึ้นเป็น <strong>เกณฑ์มาตรฐาน (Benchmark Yardstick)</strong> ก่อนลงมือทำ Feature Engineering,
+            Probability Calibration, การเสริมข้อมูล หรือการเชื่อม LLM เพื่อให้ทีมสามารถพิสูจน์ได้อย่างเป็นวิทยาศาสตร์ว่า
+            ทุกองค์ประกอบที่เพิ่มเข้ามาช่วยยกระดับความแม่นยำและความน่าเชื่อถือได้จริง ไม่ใช่เพียงทำให้ระบบซับซ้อนขึ้นโดยเปล่าประโยชน์
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>องค์ประกอบของ Baseline</th>
+                <th>รายละเอียดของ Baseline ในโปรเจกต์นี้</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>โมเดลตั้งต้น (Baseline Model)</strong></td>
+                <td><code>Baseline LinearSVC (45k TF-IDF)</code> — ตัวจำแนกเชิงเส้นพื้นฐานบนข้อความสองภาษา EN+TH</td>
+              </tr>
+              <tr>
+                <td><strong>ฟีเจอร์ที่ใช้</strong></td>
+                <td><code>TF-IDF Word (15,000) + Subword char_wb (30,000) = 45,000 dims</code></td>
+              </tr>
+              <tr>
+                <td><strong>สิ่งที่ยังไม่ได้ใส่ (Excluded)</strong></td>
+                <td>ไม่มี 18 Engineered Features (<code>DisasterFeatureExtractor</code>), ไม่มี Probability Calibration, ไม่มี Thai Natural Augmentation (<code>190</code> แถว) และไม่มี Hybrid Gemini Verifier</td>
+              </tr>
+              <tr class="row-highlight">
+                <td><strong>ผลลัพธ์ตั้งต้น (Benchmark Yardstick)</strong></td>
+                <td>Test Accuracy <code>84.40%</code> (<code>0.8440</code>) · Test Macro-F1 <code>0.7479</code> · 20 Weird Thai Edge Cases <code>8/20 (40%)</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="sub-heading">2.3 ตารางเปรียบเทียบโมเดล Classification ที่ทดลองทั้งหมด (7 เวอร์ชัน / 6 ตระกูล)</h3>
+        <p>แยกให้เห็นชัดเจนระหว่างโมเดลที่<strong>ใช้งานจริงในระบบ</strong>, <strong>ตัวตั้งต้น (Baseline)</strong> และโมเดลที่<strong>ทดลองเทียบเท่านั้น (ไม่ได้เลือกใช้จริง)</strong>:</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>สถานะ</th>
+                <th>โมเดลที่ทดลอง (7 เวอร์ชัน / 6 ตระกูล)</th>
+                <th>ชุดประเมิน</th>
+                <th class="num">Accuracy</th>
+                <th class="num">Macro-F1</th>
+                <th class="num">20 Thai Edge</th>
+                <th>สรุปสั้น ๆ (ภาษาคน)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="badge badge-medium">🧪 ทดลองเทียบ (ไม่เลือก)</span></td>
+                <td><strong>Logistic Regression</strong> (Word+Subword 15k)</td>
+                <td>Dev (17,912)</td>
+                <td class="num">83.89%</td>
+                <td class="num">0.7507</td>
+                <td class="num">—</td>
+                <td>แม่นยำน้อยกว่าและช้ากว่า SVM บนข้อมูลข้อความจำนวนมาก จึงไม่ได้เลือกใช้จริง</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-medium">🧪 ทดลองเทียบ (ไม่เลือก)</span></td>
+                <td><strong>Random Forest</strong> (Subword 15k)</td>
+                <td>Dev (17,912)</td>
+                <td class="num">77.09%</td>
+                <td class="num">0.6635</td>
+                <td class="num">—</td>
+                <td>ไม่เหมาะกับข้อมูลข้อความหลายหมื่นมิติ ความแม่นยำต่ำสุดในกลุ่ม จึงตัดออก</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-medium">🧪 ทดลองเทียบ (ไม่เลือก)</span></td>
+                <td><strong>LightGBM</strong> (55k Sparse CPU)</td>
+                <td>Dev (CPU)</td>
+                <td class="num">Timeout</td>
+                <td class="num">Timeout</td>
+                <td class="num">—</td>
+                <td>ฝึกบน CPU ช้าเกินเวลาที่กำหนด (<code>&gt;2.5m</code>) กับข้อมูลข้อความ 55k มิติ จึงตัดออก</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-high">📏 Baseline (ตัวตั้งต้น)</span></td>
+                <td><strong>Baseline LinearSVC (45k)</strong></td>
+                <td>Test (34,730)</td>
+                <td class="num">84.40%</td>
+                <td class="num">0.7479</td>
+                <td class="num">8/20 (40%)</td>
+                <td>โมเดลตั้งต้นก่อนปรับปรุง ใช้เป็นไม้บรรทัดวัดว่าเวอร์ชันใหม่พัฒนาขึ้นจริงไหม</td>
+              </tr>
+              <tr class="row-highlight">
+                <td><span class="badge badge-pass">✅ ใช้งานจริง</span></td>
+                <td><strong>Calibrated FE + LinearSVC</strong> (<code>55,018</code> dims + 18 FE + Thai Aug)</td>
+                <td>Test (34,730)</td>
+                <td class="num">85.97%</td>
+                <td class="num">0.7561</td>
+                <td class="num">10/20 (50%)</td>
+                <td><strong>ตัวคัดกรองหลัก (Stage 1):</strong> เร็ว <code>~2 ms</code> บน CPU ไฟล์เล็ก <code>~7.5 MB</code> คาลิเบรตความมั่นใจแม่น (<code>ECE 0.0343</code>)</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-medium">🧪 ทดลองเทียบ (ไม่เลือก)</span></td>
+                <td><strong>MiniLM-L12-v2 + 18 FE + XGBoost</strong> (Tesla T4 GPU)</td>
+                <td>Test (34,730)</td>
+                <td class="num">86.27%</td>
+                <td class="num">0.7801</td>
+                <td class="num">7/20 (35%)</td>
+                <td>แม่นยำรวมสูงเล็กน้อย แต่ต้องพึ่งการ์ดจอ (<code>24.81 ms</code>) และแพ้เคสภาษาไทยยาก จึงทดลองเทียบเท่านั้น</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-medium">🧪 ทดลองเทียบ (ไม่เลือก)</span></td>
+                <td><strong>Fine-tuned <code>xlm-roberta-base</code></strong> (Tesla T4, 278M)</td>
+                <td>Test (34,730)</td>
+                <td class="num">84.47%</td>
+                <td class="num">0.7865</td>
+                <td class="num">7/20 (35%)</td>
+                <td>โมเดลใหญ่ <code>~1.1 GB</code> ฝึก <code>77.6 m</code> บนการ์ดจอ (<code>17.88 ms</code>) แต่ยังแพ้ภาษาไทยยาก (35%) จึงไม่ได้ใช้จริง</td>
+              </tr>
+              <tr class="row-highlight">
+                <td><span class="badge badge-pass">✅ ใช้งานจริง</span></td>
+                <td><strong>Hybrid Production</strong> (Calibrated FE+SVM + OOV + Gemini 3.5 Flash Lite)</td>
+                <td>Test + Edge</td>
+                <td class="num">85.97%+</td>
+                <td class="num">0.7561+</td>
+                <td class="num"><strong>18/20 (90%)</strong></td>
+                <td><strong>ระบบจริงที่ส่งมอบ:</strong> คัดกรองเร็ว <code>~2 ms</code> + ส่งเคสกำกวมให้ Gemini ตรวจซ้ำ จนเข้าใจภาษาไทยยากได้ <code>90%</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="sub-heading">2.4 ตารางสรุป "ทำไมเลือกตัวนี้ และเก่งกว่าตัวอื่นยังไง?" (Decision Rationale &amp; Key Wins)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>แกนการตัดสินใจ</th>
+                <th>ตัวเลือกอื่น / Baseline</th>
+                <th>ระบบที่เลือกใช้จริง (Hybrid Production)</th>
+                <th>ข้อได้เปรียบที่วัดผลได้จริง</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. เทียบ Baseline</strong></td>
+                <td><code>Baseline LinearSVC (45k)</code><br />Acc <code>84.40%</code> · F1 <code>0.7479</code> · Edge <code>40%</code></td>
+                <td><code>Calibrated FE + LinearSVC</code> + Hybrid Verifier<br />Acc <code>85.97%</code> · F1 <code>0.7561</code> · Edge <code>90%</code></td>
+                <td>ชนะ Baseline <strong><code>+1.57%</code> Test Accuracy</strong>, <code>+0.0082</code> Macro-F1 และยกระดับ Edge Cases จาก <code>40% → 90%</code></td>
+              </tr>
+              <tr>
+                <td><strong>2. ความเร็ว &amp; ขนาดไฟล์</strong></td>
+                <td><code>xlm-roberta-base</code> (~1.1 GB, <code>17.88 ms</code> GPU, ฝึก <code>77.6 m</code>) · <code>MiniLM+XGB</code> (<code>24.81 ms</code> GPU)</td>
+                <td><code>Calibrated FE + LinearSVC</code> (~7.5 MB, <code>~2 ms</code> บน CPU)</td>
+                <td>ไฟล์เบากว่าสูงสุด <strong><code>~340×</code></strong> (เมื่อเทียบน้ำหนักรวม runtime) และทำนายเร็วกว่า <strong><code>9–12×</code></strong> บน CPU ล้วน</td>
+              </tr>
+              <tr>
+                <td><strong>3. Probability Calibration</strong></td>
+                <td>Raw SVM / Uncalibrated Models (ค่า decision score ไม่ใช่ความน่าจะเป็นจริง)</td>
+                <td>Platt Scaling (<code>CalibratedClassifierCV</code>, 3-fold sigmoid)</td>
+                <td>ได้ <strong><code>ECE 0.0343</code></strong> และ Brier <code>0.2066</code> ทำให้เกณฑ์ตรวจจับ <code>low_confidence</code> ส่งต่อ LLM แม่นยำเชื่อถือได้</td>
+              </tr>
+              <tr class="row-highlight">
+                <td><strong>4. Edge Cases ภาษาไทย 20 เคส</strong></td>
+                <td><code>xlm-roberta-base</code> (<code>7/20 = 35%</code>) · <code>MiniLM+XGB</code> (<code>7/20 = 35%</code>) · Baseline (<code>8/20 = 40%</code>)</td>
+                <td><strong>Hybrid Production (<code>18/20 = 90%</code>)</strong> · Stage 1 เดี่ยว (<code>10/20 = 50%</code>)</td>
+                <td><strong>ชนะ XLM-R &amp; XGBoost ถึง <code>+55%</code></strong> ในบริบท OOD / ปฏิเสธ / อุปมา / สแลงไทย (แม้ไม่เปิด LLM ก็ยังชนะ <code>+15%</code>)</td>
+              </tr>
+              <tr>
+                <td><strong>5. ความพร้อม Deploy บน CPU ทั่วไป</strong></td>
+                <td>Transformer/GPU Models ต้องใช้ VRAM &amp; การ์ดจอ ต้นทุนโฮสต์สูงและโหลดช้า</td>
+                <td>รันบนเครื่อง CPU ทั่วไปได้ทันที (Zero GPU Cost) พร้อม Fallback สายด่วนอัตโนมัติ</td>
+                <td>Deploy ง่าย ประหยัดต้นทุน และยังคงคัดกรอง <code>~2 ms</code> + แสดงสายด่วน <code>1784/1669/191/199</code> ได้แม้ API ภายนอกขัดข้อง</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 3: Dataset & Augmentation -->
+      <section id="sec-dataset" class="card doc-section">
+        <h2 class="sec-heading"><span class="sec-num">03</span>ชุดข้อมูลและการเตรียมข้อมูล (Dataset, Official Split &amp; Augmentation)</h2>
+
+        <h3 class="sub-heading">3.1 CrisisBench v1.0 (Bilingual EN + TH · Official Split 70 / 10 / 20)</h3>
+        <p>
+          ระบบใช้ชุดข้อมูล <strong>CrisisBench (<code>crisis_datasets_benchmarks_v1.0</code>)</strong> จาก <code>src/preprocessing.py</code>
+          รวมข้อมูลภาษาอังกฤษ (<code>event_aware_en</code>) และภาษาไทย (<code>event_aware_th</code>) ตามสัดส่วนมาตรฐาน <strong>70 / 10 / 20</strong>:
+        </p>
+
+        <div class="stacked-bar" aria-label="สัดส่วนชุดข้อมูล Train 70%, Dev 10%, Test 20%">
+          <div class="stacked-seg" style="width: 70%; background: #2563eb;">Train 70% · 122,470 (+190 Aug)</div>
+          <div class="stacked-seg" style="width: 10%; background: #0ea5e9;">Dev 10%</div>
+          <div class="stacked-seg" style="width: 20%; background: #111827;">Test 20% · 34,730</div>
+        </div>
+
+        <ul>
+          <li><strong>Train Set:</strong> <code>122,470</code> ข้อความ (EN + TH) — เมื่อรวมชุดเสริมภาษาไทยธรรมชาติ (<code>--augment-thai</code>) จะเป็น <code>122,660</code> ข้อความ</li>
+          <li><strong>Dev / Validation Set:</strong> <code>17,912</code> ข้อความ (หัก <code>id</code> ที่ซ้ำกับ Train คือ <code>869989002669166592</code> ออกแล้วเพื่อป้องกัน Data Leakage)</li>
+          <li><strong>Test Set:</strong> <code>34,730</code> ข้อความ (<code>17,365</code> EN + <code>17,365</code> TH) — ใช้ประเมินผลสุดท้ายเท่านั้น</li>
+        </ul>
+
+        <h3 class="sub-heading">3.2 การกระจายคลาสและตาราง <code>SEVERITY_MAP</code> (11 คลาส → 4 ระดับความรุนแรง)</h3>
+        <div class="two-col">
+          <div class="panel-box">
+            <div class="panel-title">Class Imbalance บน Test Set (34,730 โพสต์)</div>
+            <div class="bar-list">
+              <div>
+                <div class="bar-head"><span class="bar-label"><span class="badge badge-low">Low</span></span><span class="bar-val">22,552 (64.94%)</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width: 64.94%; background: var(--low-bar);"></div></div>
+              </div>
+              <div>
+                <div class="bar-head"><span class="bar-label"><span class="badge badge-medium">Medium</span></span><span class="bar-val">5,458 (15.72%)</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width: 15.72%; background: var(--medium-bar);"></div></div>
+              </div>
+              <div>
+                <div class="bar-head"><span class="bar-label"><span class="badge badge-critical">Critical</span></span><span class="bar-val">4,072 (11.72%)</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width: 11.72%; background: var(--critical-bar);"></div></div>
+              </div>
+              <div>
+                <div class="bar-head"><span class="bar-label"><span class="badge badge-high">High</span></span><span class="bar-val">2,648 (7.62%)</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width: 7.62%; background: var(--high-bar);"></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="panel-box">
+            <div class="panel-title">ชุดเสริมภาษาไทยธรรมชาติ (<code>Dataset/thai_natural_augmentation.tsv</code>)</div>
+            <p style="font-size: 0.84rem;">
+              จำนวน <strong>190 ตัวอย่าง</strong> ผสมเข้าใน <strong>Train Set เท่านั้น</strong> (ตรวจสอบแล้วว่ามี <strong>0 overlap</strong> กับ <code>dev</code>, <code>test</code> และ <code>WEIRD_THAI_EDGE_CASES</code>):
+            </p>
+            <div class="bar-list" style="margin-bottom: 0;">
+              <div>
+                <div class="bar-head"><span class="bar-label">High (โครงสร้างเสียหาย / ไฟดับ / อพยพ)</span><span class="bar-val">65 (34.2%)</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width: 34.2%; background: var(--high-bar);"></div></div>
+              </div>
+              <div>
+                <div class="bar-head"><span class="bar-label">Critical</span><span class="bar-val">45 (23.7%)</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width: 23.7%; background: var(--critical-bar);"></div></div>
+              </div>
+              <div>
+                <div class="bar-head"><span class="bar-label">Medium / Low</span><span class="bar-val">40 / 40 (21.1% each)</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width: 42.1%; background: var(--medium-bar);"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ระดับความรุนแรง (Severity)</th>
+                <th><code>class_label</code> ใน CrisisBench (11 คลาส)</th>
+                <th class="num">Test Set (34,730)</th>
+                <th class="num">สัดส่วน (%)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="badge badge-critical">Critical</span></td>
+                <td><code>injured_or_dead_people</code>, <code>missing_and_found_people</code>, <code>requests_or_needs</code></td>
+                <td class="num">4,072</td>
+                <td class="num">11.72%</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-high">High</span></td>
+                <td><code>infrastructure_and_utilities_damage</code>, <code>displaced_and_evacuations</code>, <code>response_efforts</code></td>
+                <td class="num">2,648</td>
+                <td class="num">7.62%</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-medium">Medium</span></td>
+                <td><code>caution_and_advice</code>, <code>donation_and_volunteering</code>, <code>affected_individual</code></td>
+                <td class="num">5,458</td>
+                <td class="num">15.72%</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-low">Low</span></td>
+                <td><code>not_humanitarian</code>, <code>sympathy_and_support</code></td>
+                <td class="num">22,552</td>
+                <td class="num">64.94%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p><em>หมายเหตุ: <code>map_severity()</code> จะยก <code>ValueError</code> ทันทีหากพบค่า <code>None</code>, <code>NaN</code> หรือคลาสที่ไม่อยู่ใน <code>SEVERITY_MAP</code></em></p>
+
+        <h3 class="sub-heading">3.3 การทำความสะอาดข้อความ (<code>clean_text</code>) และสถาปัตยกรรม Raw-Text Feature</h3>
+        <ul>
+          <li><code>clean_text()</code> ใน <code>src/preprocessing.py</code> แปลงตัวพิมพ์เล็ก, ลบ URL, ลบ <code>@mentions</code>, <strong>ลบเฉพาะ <code>#</code> โดยคงคำแฮชแท็กไว้</strong> (เช่น <code>#น้ำท่วม</code> → <code>น้ำท่วม</code>), ลบวรรคตอนโดยคงอักขระไทย <code>\u0E00-\u0E7F</code> และยุบช่องว่าง</li>
+          <li><code>build_feature_union()</code> ใน <code>src/features.py</code> ส่ง <strong>Raw Text</strong> เข้า <code>FeatureUnion</code> โดยตรง: สาขา <code>word</code> และ <code>subword</code> ใช้ <code>preprocessor=clean_text</code> ภายใน <code>TfidfVectorizer</code> ส่วนสาขา <code>engineered</code> (<code>DisasterFeatureExtractor</code>) รับ <strong>Raw Text</strong> โดยตรงเพื่อรักษาสัญญาณ <code>!</code>, <code>?</code>, ตัวพิมพ์ใหญ่ และ <code>#</code></li>
+        </ul>
+      </section>
+
+      <!-- Section 4: Feature Engineering -->
+      <section id="sec-features" class="card doc-section">
+        <h2 class="sec-heading"><span class="sec-num">04</span>วิศวกรรมฟีเจอร์ (Feature Engineering — 55,018 Dimensions)</h2>
+        <p><code>build_feature_union()</code> ใน <code>src/features.py</code> ผสาน 3 กลุ่มฟีเจอร์เข้าด้วยกันรวม <strong><code>55,018</code> มิติ</strong>:</p>
+
+        <div class="stacked-bar" aria-label="สัดส่วนฟีเจอร์ 55,018 มิติ">
+          <div class="stacked-seg" style="width: 36.35%; background: #2563eb;">Word TF-IDF · 20,000 (1–3)</div>
+          <div class="stacked-seg" style="width: 61.65%; background: #111827;">Subword char_wb · 35,000 (3–5)</div>
+          <div class="stacked-seg" style="width: 2%; min-width: 72px; background: #059669;">+18 FE</div>
+        </div>
+
+        <ul>
+          <li><strong>Word-level TF-IDF (<code>20,000</code> มิติ):</strong> <code>analyzer="word"</code>, <code>preprocessor=clean_text</code>, <code>ngram_range=(1, 3)</code>, <code>max_features=20000</code>, <code>sublinear_tf=True</code> (ไม่ใช้ <code>stop_words="english"</code> เพื่อรักษาบริบท 2 ภาษา)</li>
+          <li><strong>Subword-level TF-IDF (<code>35,000</code> มิติ):</strong> <code>analyzer="char_wb"</code>, <code>preprocessor=clean_text</code>, <code>ngram_range=(3, 5)</code>, <code>max_features=35000</code>, <code>sublinear_tf=True</code> (จับคำไทยที่ไม่เว้นวรรคและคำสะกดผิด)</li>
+        </ul>
+
+        <h3 class="sub-heading">ตารางรายละเอียด 18 Bilingual Engineered Features (<code>DisasterFeatureExtractor</code> + <code>MaxAbsScaler</code>)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>กลุ่มฟีเจอร์</th>
+                <th class="num">จำนวน</th>
+                <th>ชื่อฟีเจอร์ทั้งหมด (<code>FEATURE_NAMES</code>)</th>
+                <th>กลไกและบทบาท</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Structural Features</strong></td>
+                <td class="num">8</td>
+                <td><code>log_char_len</code>, <code>log_word_count</code>, <code>thai_ratio</code>, <code>digit_count</code>, <code>excl_count</code>, <code>quest_count</code>, <code>upper_ratio</code>, <code>hashtag_count</code></td>
+                <td>สกัดจาก Raw Text โดยตรง จับความเร่งด่วน (<code>!</code>, ตัวพิมพ์ใหญ่), สัดส่วนภาษาไทย, ตัวเลขขนาด/ผู้ประสบภัย และแฮชแท็ก</td>
+              </tr>
+              <tr>
+                <td><strong>Bilingual Disaster Lexicons</strong></td>
+                <td class="num">3</td>
+                <td><code>critical_cues</code>, <code>high_cues</code>, <code>medium_cues</code></td>
+                <td>ใช้ Regex Word-Boundary <code>\b&lt;term&gt;\b</code> สำหรับคำภาษาอังกฤษ ASCII (เช่น <code>aid</code> ไม่จับ <code>said</code>/<code>afraid</code>/<code>paid</code>) และ substring matching สำหรับภาษาไทย</td>
+              </tr>
+              <tr>
+                <td><strong>Negation, Metaphor &amp; Interactions</strong></td>
+                <td class="num">7</td>
+                <td><code>negation_cues</code>, <code>metaphor_cues</code>, <code>critical_x_negation</code>, <code>high_x_negation</code>, <code>net_critical</code>, <code>net_high</code>, <code>net_medium</code></td>
+                <td>หักล้างประโยคปฏิเสธ/อุปมาด้วย <code>net_critical = max(0, crit - 2*neg - 2*meta)</code>, <code>net_high = max(0, high - 2*neg - 2*meta)</code>, <code>net_medium = max(0, med - neg - meta)</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 5: Model Selection, Calibration & GPU Benchmark -->
+      <section id="sec-models" class="card doc-section">
+        <h2 class="sec-heading"><span class="sec-num">05</span>กระบวนการฝึกสอน การปรับเทียบ และการเปรียบเทียบโมเดล</h2>
+
+        <h3 class="sub-heading">5.1 Stage A — Classical ML 36-Config Sweep บน Dev Set (<code>17,912</code> ข้อความ)</h3>
+        <p>ทดลอง 36 รูปแบบบน Dev Set (3 โมเดล × 4 ขนาด <code>max_features</code> × 3 รูปแบบตัดคำ) สรุปผลเด่นที่ <code>15,000</code> และ <code>20,000</code> ฟีเจอร์:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th class="num">Max Features</th>
+                <th class="num">Acc (Word)</th>
+                <th class="num">F1-Macro (Word)</th>
+                <th class="num">Acc (Subword)</th>
+                <th class="num">F1-Macro (Subword)</th>
+                <th class="num">Acc (Word+Subword)</th>
+                <th class="num">F1-Macro (Word+Subword)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Logistic Regression</td><td class="num">15,000</td><td class="num">0.8163</td><td class="num">0.7215</td><td class="num">0.8211</td><td class="num">0.7300</td><td class="num">0.8389</td><td class="num">0.7507</td></tr>
+              <tr class="row-highlight"><td>SVM (<code>LinearSVC</code>)</td><td class="num">15,000</td><td class="num">0.8310</td><td class="num">0.7294</td><td class="num">0.8436</td><td class="num">0.7510</td><td class="num">0.8444</td><td class="num">0.7478</td></tr>
+              <tr><td>Random Forest</td><td class="num">15,000</td><td class="num">0.7138</td><td class="num">0.5964</td><td class="num">0.7709</td><td class="num">0.6635</td><td class="num">0.7583</td><td class="num">0.6558</td></tr>
+              <tr><td>Logistic Regression</td><td class="num">20,000</td><td class="num">0.8189</td><td class="num">0.7251</td><td class="num">0.8236</td><td class="num">0.7328</td><td class="num">0.8407</td><td class="num">0.7522</td></tr>
+              <tr class="row-highlight"><td>SVM (<code>LinearSVC</code>)</td><td class="num">20,000</td><td class="num">0.8311</td><td class="num">0.7291</td><td class="num">0.8447</td><td class="num">0.7522</td><td class="num">0.8457</td><td class="num">0.7504</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p><em>หมายเหตุ: ทดสอบ <code>LGBMClassifier</code> บน 55,018 sparse features ด้วย แต่ใช้เวลาฝึกบน CPU นานเกินไปจนเกิด timeout จึงเลือก <code>LinearSVC</code> ที่เหมาะกับ High-Dimensional Sparse Data</em></p>
+
+        <h3 class="sub-heading">5.2 Stage B — Iterative Progression &amp; Probability Calibration (<code>CalibratedClassifierCV</code>)</h3>
+        <p>
+          หุ้ม <code>LinearSVC(dual="auto", max_iter=2000, tol=1e-4, class_weight="balanced", random_state=42)</code>
+          ด้วย <code>CalibratedClassifierCV(estimator=base_svc, method="sigmoid", cv=3)</code> (Platt Scaling) เพื่อปรับเทียบ <code>predict_proba()</code> ให้ตรงกับความจริง:
+        </p>
+
+        <div class="panel-box">
+          <div class="panel-title">พัฒนาการ Test Accuracy ของโมเดล Production (84.40% → 85.97%)</div>
+          <div class="bar-list" style="margin-bottom: 0;">
+            <div>
+              <div class="bar-head"><span class="bar-label">1. Baseline SVM (Word 15k + Subword 30k · 45,000 dims)</span><span class="bar-val">Acc 84.40% · F1 0.7479</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 84.40%; background: #9ca3af;"></div></div>
+            </div>
+            <div>
+              <div class="bar-head"><span class="bar-label">2. FE + LinearSVC (ก่อนแก้ raw-text 4 ฟีเจอร์ · 55,018 dims)</span><span class="bar-val">Acc 84.71% · F1 0.7523</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 84.71%; background: #6b7280;"></div></div>
+            </div>
+            <div>
+              <div class="bar-head"><span class="bar-label">3. FE + LinearSVC (Raw-text 18/18 ฟีเจอร์ครบ · 55,018 dims)</span><span class="bar-val">Acc 84.75% · F1 0.7527</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 84.75%; background: #3b82f6;"></div></div>
+            </div>
+            <div>
+              <div class="bar-head"><span class="bar-label">4. Calibrated FE + LinearSVC + Thai Aug (Production · 55,018 dims)</span><span class="bar-val" style="color: var(--low-fg);">Acc 85.97% · F1 0.7561</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 85.97%; background: var(--low-bar);"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <h3 class="sub-heading">5.3 Stage C — GPU Deep Learning &amp; GBDT Benchmarks (Colab Tesla T4)</h3>
+        <figure class="chart-figure">
+          <svg class="chart-svg" viewBox="0 0 680 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="กราฟเปรียบเทียบ Test Accuracy และ Test Macro-F1 ของ 4 โมเดล">
+            <!-- Grid lines: 60% at x=190, 70% at x=335, 80% at x=480, 90% at x=625 (14.5px per 1%) -->
+            <line x1="190" y1="26" x2="190" y2="236" stroke="var(--border-strong)" stroke-width="1" />
+            <line x1="335" y1="26" x2="335" y2="236" stroke="var(--border)" stroke-dasharray="3 3" />
+            <line x1="480" y1="26" x2="480" y2="236" stroke="var(--border)" stroke-dasharray="3 3" />
+            <line x1="625" y1="26" x2="625" y2="236" stroke="var(--border)" stroke-dasharray="3 3" />
+            <text x="190" y="254" text-anchor="middle" font-size="10.5" fill="var(--ink-muted)">60%</text>
+            <text x="335" y="254" text-anchor="middle" font-size="10.5" fill="var(--ink-muted)">70%</text>
+            <text x="480" y="254" text-anchor="middle" font-size="10.5" fill="var(--ink-muted)">80%</text>
+            <text x="625" y="254" text-anchor="middle" font-size="10.5" fill="var(--ink-muted)">90%</text>
+
+            <!-- Legend -->
+            <rect x="190" y="4" width="11" height="11" rx="2" fill="#94a3b8" />
+            <text x="206" y="13.5" font-size="11" fill="var(--ink-secondary)">Test Accuracy</text>
+            <rect x="310" y="4" width="11" height="11" rx="2" fill="var(--medium-bar)" />
+            <text x="326" y="13.5" font-size="11" fill="var(--ink-secondary)">Test Macro-F1</text>
+
+            <!-- Baseline SVM: Acc 84.40% -> 353.8px; F1 74.79% -> 214.5px -->
+            <text x="180" y="54" text-anchor="end" font-size="11.5" font-weight="600" fill="var(--ink)">Baseline SVM (45k)</text>
+            <rect x="190" y="38" width="353.8" height="14" rx="4" fill="#94a3b8" />
+            <text x="550" y="49" font-size="10.5" fill="var(--ink-muted)">84.40%</text>
+            <rect x="190" y="55" width="214.5" height="14" rx="4" fill="#60a5fa" />
+            <text x="411" y="66" font-size="10.5" font-weight="600" fill="var(--ink)">74.79%</text>
+
+            <!-- Calibrated FE+SVM: Acc 85.97% -> 376.6px; F1 75.61% -> 226.3px -->
+            <text x="180" y="108" text-anchor="end" font-size="11.5" font-weight="700" fill="var(--low-fg)">Calibrated FE+SVM ★</text>
+            <rect x="190" y="92" width="376.6" height="14" rx="4" fill="#94a3b8" />
+            <text x="573" y="103" font-size="10.5" font-weight="600" fill="var(--ink)">85.97%</text>
+            <rect x="190" y="109" width="226.3" height="14" rx="4" fill="var(--low-bar)" />
+            <text x="423" y="120" font-size="10.5" font-weight="700" fill="var(--low-fg)">75.61%</text>
+
+            <!-- MiniLM+FE+XGB GPU: Acc 86.27% -> 380.9px; F1 78.01% -> 261.1px -->
+            <text x="180" y="162" text-anchor="end" font-size="11.5" font-weight="600" fill="var(--ink)">MiniLM + XGB (GPU)</text>
+            <rect x="190" y="146" width="380.9" height="14" rx="4" fill="#94a3b8" />
+            <text x="577" y="157" font-size="10.5" font-weight="600" fill="var(--ink)">86.27%</text>
+            <rect x="190" y="163" width="261.1" height="14" rx="4" fill="var(--medium-bar)" />
+            <text x="458" y="174" font-size="10.5" font-weight="700" fill="var(--accent)">78.01%</text>
+
+            <!-- XLM-RoBERTa GPU: Acc 84.47% -> 354.8px; F1 78.65% -> 270.4px -->
+            <text x="180" y="216" text-anchor="end" font-size="11.5" font-weight="600" fill="var(--ink)">XLM-RoBERTa (GPU)</text>
+            <rect x="190" y="200" width="354.8" height="14" rx="4" fill="#94a3b8" />
+            <text x="551" y="211" font-size="10.5" fill="var(--ink-muted)">84.47%</text>
+            <rect x="190" y="217" width="270.4" height="14" rx="4" fill="#1d4ed8" />
+            <text x="467" y="228" font-size="10.5" font-weight="700" fill="var(--accent)">78.65%</text>
+          </svg>
+          <figcaption class="chart-caption">กราฟที่ 1: เปรียบเทียบ Test Accuracy และ Test Macro-F1 บน 34,730 โพสต์ (CPU vs. Colab Tesla T4 GPU)</figcaption>
+        </figure>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>โมเดล</th>
+                <th class="num">Dev Acc / F1</th>
+                <th class="num">Test Acc / F1</th>
+                <th class="num">EN F1</th>
+                <th class="num">TH F1</th>
+                <th class="num">Train Time</th>
+                <th class="num">Latency</th>
+                <th class="num">Edge (20)</th>
+                <th class="num">ขนาด</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="row-highlight">
+                <td>Calibrated FE + <code>LinearSVC</code> (CPU)</td>
+                <td class="num">0.8632 / 0.7618</td>
+                <td class="num">0.8597 / 0.7561</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
+                <td class="num">~15s</td>
+                <td class="num">~2 ms</td>
+                <td class="num">10/20 (50%)</td>
+                <td class="num">~3.2 MB</td>
+              </tr>
+              <tr>
+                <td>MiniLM-L12-v2 + 18 FE + XGBoost (GPU)</td>
+                <td class="num">0.8654 / 0.7844</td>
+                <td class="num">0.8627 / 0.7801</td>
+                <td class="num">0.7876</td>
+                <td class="num">0.7725</td>
+                <td class="num">129.33s</td>
+                <td class="num">24.81 ms</td>
+                <td class="num">7/20 (35%)</td>
+                <td class="num">~480 MB</td>
+              </tr>
+              <tr>
+                <td>Fine-tuned <code>xlm-roberta-base</code> (GPU)</td>
+                <td class="num">0.8456 / 0.7866</td>
+                <td class="num">0.8447 / 0.7865</td>
+                <td class="num">0.7891</td>
+                <td class="num">0.7839</td>
+                <td class="num">4,658.7s</td>
+                <td class="num">17.88 ms</td>
+                <td class="num">7/20 (35%)</td>
+                <td class="num">~1.1 GB</td>
+              </tr>
+              <tr class="row-highlight">
+                <td>Hybrid (Calibrated SVM + Gemini Verifier)</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
+                <td class="num">~2 ms + LLM</td>
+                <td class="num">18/20 (90%)</td>
+                <td class="num">~3.2 MB</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout">
+          <div class="callout-title">บทสรุป Trade-off สำหรับ Production</div>
+          แม้ <code>xlm-roberta-base</code> และ <code>MiniLM+XGBoost</code> จะได้ Macro-F1 บน Test Set สูงกว่าเล็กน้อย (<code>0.7865</code> / <code>0.7801</code> เทียบกับ <code>0.7561</code>) แต่ทำคะแนนบน <strong>20 Weird Thai Edge Cases</strong> ได้เพียง <code>35% (7/20)</code> และมีขนาดใหญ่กว่ามาก (~480 MB – 1.1 GB) ระบบ Production จึงเลือกใช้ <strong>Calibrated FE + LinearSVC (~3.2 MB, ~2 ms)</strong> คู่กับ <strong>Gemini 3.5 Flash Lite Semantic Verifier</strong> ซึ่งทำคะแนน Edge Case สูงถึง <strong>90%</strong> โดยไม่ต้องพึ่ง GPU Server
+        </div>
+      </section>
+
+      <!-- Section 6: Per-Class Metrics, Calibration & Confusion Matrix -->
+      <section id="sec-error" class="card doc-section">
+        <h2 class="sec-heading"><span class="sec-num">06</span>การวิเคราะห์ความคลาดเคลื่อนเชิงลึก (Per-Class Metrics, Calibration &amp; Confusion Matrix)</h2>
+
+        <h3 class="sub-heading">6.1 ตารางประสิทธิภาพรายคลาสและ Calibration (<code>experiments/svm_evaluation.json</code>)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>คลาส</th>
+                <th class="num">Dev Prec</th>
+                <th class="num">Dev Rec</th>
+                <th class="num">Dev F1</th>
+                <th class="num">Dev Support</th>
+                <th class="num">Test Prec</th>
+                <th class="num">Test Rec</th>
+                <th class="num">Test F1</th>
+                <th class="num">Test Support</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="badge badge-critical">Critical</span></td>
+                <td class="num">0.8340</td><td class="num">0.8235</td><td class="num"><strong>0.8287</strong></td><td class="num">2,062</td>
+                <td class="num">0.8413</td><td class="num">0.8126</td><td class="num"><strong>0.8267</strong></td><td class="num">4,072</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-high">High</span></td>
+                <td class="num">0.6840</td><td class="num">0.4461</td><td class="num"><strong>0.5400</strong></td><td class="num">1,354</td>
+                <td class="num">0.6725</td><td class="num">0.4343</td><td class="num"><strong>0.5278</strong></td><td class="num">2,648</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-medium">Medium</span></td>
+                <td class="num">0.7655</td><td class="num">0.7408</td><td class="num"><strong>0.7530</strong></td><td class="num">2,878</td>
+                <td class="num">0.7471</td><td class="num">0.7457</td><td class="num"><strong>0.7464</strong></td><td class="num">5,458</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-low">Low</span></td>
+                <td class="num">0.9033</td><td class="num">0.9492</td><td class="num"><strong>0.9257</strong></td><td class="num">11,618</td>
+                <td class="num">0.9022</td><td class="num">0.9457</td><td class="num"><strong>0.9234</strong></td><td class="num">22,552</td>
+              </tr>
+              <tr class="row-highlight">
+                <td>Macro Avg</td>
+                <td class="num">0.7967</td><td class="num">0.7399</td><td class="num">0.7618</td><td class="num">17,912</td>
+                <td class="num">0.7908</td><td class="num">0.7346</td><td class="num">0.7561</td><td class="num">34,730</td>
+              </tr>
+              <tr>
+                <td>Weighted Avg</td>
+                <td class="num">0.8566</td><td class="num">0.8632</td><td class="num">0.8576</td><td class="num">17,912</td>
+                <td class="num">0.8532</td><td class="num">0.8597</td><td class="num">0.8541</td><td class="num">34,730</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          <strong>Calibration Metrics:</strong> Dev <strong>ECE = <code>0.0359</code></strong>, <strong>Brier Score = <code>0.2030</code></strong> |
+          Test <strong>ECE = <code>0.0343</code></strong>, <strong>Brier Score = <code>0.2066</code></strong>
+          (ค่า ECE &lt; 0.04 แสดงว่าความน่าจะเป็นที่โมเดลทำนายสอดคล้องกับความถูกต้องจริงในระดับดีมาก)
+        </p>
+
+        <h3 class="sub-heading">6.2 4×4 Test Confusion Matrix Heatmap (34,730 ข้อความ) &amp; Per-Class F1</h3>
+        <div class="two-col">
+          <div class="panel-box">
+            <div class="panel-title">4×4 Test Confusion Matrix (แถว = ค่าจริง · คอลัมน์ = ค่าทำนาย)</div>
+            <div class="cm-wrap">
+              <table class="cm-table">
+                <thead>
+                  <tr><th>Actual \ Pred</th><th>Critical</th><th>High</th><th>Medium</th><th>Low</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th>Critical</th>
+                    <td style="background: var(--cm-diag-crit);"><span class="cm-main">3,309</span><span class="cm-pct">81.26%</span></td>
+                    <td style="background: var(--cm-subtle);"><span class="cm-main">104</span><span class="cm-pct">2.55%</span></td>
+                    <td style="background: var(--cm-subtle);"><span class="cm-main">205</span><span class="cm-pct">5.03%</span></td>
+                    <td style="background: var(--cm-subtle);"><span class="cm-main">454</span><span class="cm-pct">11.15%</span></td>
+                  </tr>
+                  <tr>
+                    <th>High</th>
+                    <td style="background: var(--cm-subtle);"><span class="cm-main">225</span><span class="cm-pct">8.50%</span></td>
+                    <td style="background: var(--cm-diag-high);"><span class="cm-main">1,150</span><span class="cm-pct">43.43%</span></td>
+                    <td style="background: var(--cm-warn);"><span class="cm-main">464</span><span class="cm-pct">17.52%</span></td>
+                    <td style="background: var(--cm-warn);"><span class="cm-main">809</span><span class="cm-pct">30.55%</span></td>
+                  </tr>
+                  <tr>
+                    <th>Medium</th>
+                    <td style="background: var(--cm-subtle);"><span class="cm-main">128</span><span class="cm-pct">2.35%</span></td>
+                    <td style="background: var(--cm-subtle);"><span class="cm-main">211</span><span class="cm-pct">3.87%</span></td>
+                    <td style="background: var(--cm-diag-med);"><span class="cm-main">4,070</span><span class="cm-pct">74.57%</span></td>
+                    <td style="background: var(--cm-warn);"><span class="cm-main">1,049</span><span class="cm-pct">19.22%</span></td>
+                  </tr>
+                  <tr>
+                    <th>Low</th>
+                    <td style="background: var(--cm-subtle);"><span class="cm-main">271</span><span class="cm-pct">1.20%</span></td>
+                    <td style="background: var(--cm-subtle);"><span class="cm-main">245</span><span class="cm-pct">1.09%</span></td>
+                    <td style="background: var(--cm-subtle);"><span class="cm-main">709</span><span class="cm-pct">3.14%</span></td>
+                    <td style="background: var(--cm-diag-low);"><span class="cm-main">21,327</span><span class="cm-pct">94.57%</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel-box">
+            <div class="panel-title">Per-Class Test F1 Score &amp; Error Analysis</div>
+            <div class="bar-list">
+              <div>
+                <div class="bar-head"><span class="bar-label"><span class="badge badge-low">Low</span> (P 0.90 · R 0.95)</span><span class="bar-val">F1 = 0.9234</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width: 92.34%; background: var(--low-bar);"></div></div>
+              </div>
+              <div>
+                <div class="bar-head"><span class="bar-label"><span class="badge badge-critical">Critical</span> (P 0.84 · R 0.81)</span><span class="bar-val">F1 = 0.8267</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width: 82.67%; background: var(--critical-bar);"></div></div>
+              </div>
+              <div>
+                <div class="bar-head"><span class="bar-label"><span class="badge badge-medium">Medium</span> (P 0.75 · R 0.75)</span><span class="bar-val">F1 = 0.7464</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width: 74.64%; background: var(--medium-bar);"></div></div>
+              </div>
+              <div>
+                <div class="bar-head"><span class="bar-label"><span class="badge badge-high">High</span> (P 0.67 · R 0.43)</span><span class="bar-val">F1 = 0.5278</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width: 52.78%; background: var(--high-bar);"></div></div>
+              </div>
+            </div>
+            <ul style="font-size: 0.83rem; margin-bottom: 0;">
+              <li><strong>Critical (<code>0.8267</code>) &amp; Low (<code>0.9234</code>):</strong> แยกแยะได้แม่นยำสูง เพราะคำบ่งชี้ชัดเจนและ <code>Low</code> มีข้อมูลมากที่สุด (<code>64.94%</code>)</li>
+              <li><strong>High (<code>0.5278</code>, Recall <code>43.43%</code>):</strong> เป็นคลาสที่ยากที่สุด (สัดส่วนเพียง <code>7.62%</code>) ทับซ้อนกับ <code>Low</code> (<code>809</code> ตัวอย่าง / <code>30.55%</code>) และ <code>Medium</code> (<code>464</code> ตัวอย่าง / <code>17.52%</code>)</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 7: 20 Weird Thai Edge Cases -->
+      <section id="sec-edge" class="card doc-section">
+        <h2 class="sec-heading"><span class="sec-num">07</span>การประเมิน Edge Case ภาษาไทย 20 เคส (<code>WEIRD_THAI_EDGE_CASES</code>)</h2>
+        <p>เปรียบเทียบทั้ง 5 ระบบบน 20 เคสพิเศษที่ทดสอบ OOD, Negation, Implicit Urgency, Metaphor และภาษาไทยไม่เป็นทางการ:</p>
+
+        <div class="panel-box">
+          <div class="panel-title">เปรียบเทียบความแม่นยำ 5 ระบบบน 20 Weird Thai Edge Cases (35% → 90%)</div>
+          <div class="bar-list" style="margin-bottom: 0;">
+            <div>
+              <div class="bar-head"><span class="bar-label">MiniLM-L12-v2 + 18 FE + XGBoost (GPU)</span><span class="bar-val">7 / 20 (35.0%)</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 35%; background: #9ca3af;"></div></div>
+            </div>
+            <div>
+              <div class="bar-head"><span class="bar-label">Fine-tuned xlm-roberta-base (GPU)</span><span class="bar-val">7 / 20 (35.0%)</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 35%; background: #9ca3af;"></div></div>
+            </div>
+            <div>
+              <div class="bar-head"><span class="bar-label">Baseline SVM (45k TF-IDF)</span><span class="bar-val">8 / 20 (40.0%)</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 40%; background: #6b7280;"></div></div>
+            </div>
+            <div>
+              <div class="bar-head"><span class="bar-label">Calibrated FE + LinearSVC (55,018 dims)</span><span class="bar-val">10 / 20 (50.0%)</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 50%; background: var(--medium-bar);"></div></div>
+            </div>
+            <div>
+              <div class="bar-head"><span class="bar-label" style="color: var(--low-fg);">Hybrid (Calibrated FE+SVM + Gemini 3.5 Flash Lite Verifier)</span><span class="bar-val" style="color: var(--low-fg);">18 / 20 (90.0%)</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 90%; background: var(--low-bar);"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="edge-filters" class="filter-bar" role="tablist" aria-label="กรองตามหมวดหมู่ Edge Case">
+          <button class="filter-pill active" type="button" data-cat="ALL" role="tab" aria-selected="true">ทั้งหมด (20)</button>
+          <button class="filter-pill" type="button" data-cat="OOD" role="tab" aria-selected="false">OOD (4)</button>
+          <button class="filter-pill" type="button" data-cat="Colloquial" role="tab" aria-selected="false">Typo / Colloquial (4)</button>
+          <button class="filter-pill" type="button" data-cat="Implicit" role="tab" aria-selected="false">Implicit (3)</button>
+          <button class="filter-pill" type="button" data-cat="Negation" role="tab" aria-selected="false">Negation / Fake / Drill (3)</button>
+          <button class="filter-pill" type="button" data-cat="Metaphor" role="tab" aria-selected="false">Metaphor (4)</button>
+          <button class="filter-pill" type="button" data-cat="Relief" role="tab" aria-selected="false">Relief / Volunteer (2)</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="num">#</th>
+                <th>หมวดหมู่</th>
+                <th>ข้อความทดสอบ</th>
+                <th>Expected</th>
+                <th class="num">Calibrated FE+SVM</th>
+                <th class="num">MiniLM+XGB</th>
+                <th class="num">XLM-R</th>
+              </tr>
+            </thead>
+            <tbody id="edge-table-body">
+              <tr class="edge-row" data-group="OOD"><td class="num">1</td><td>OOD</td><td>อุกกาบาตตกที่หอไอ่พี</td><td>Critical</td><td class="num"><span class="badge badge-fail">Low ✗</span><span class="badge badge-oov">low_conf</span></td><td class="num"><span class="badge badge-fail">Low ✗</span></td><td class="num"><span class="badge badge-fail">Low ✗</span></td></tr>
+              <tr class="edge-row" data-group="OOD"><td class="num">2</td><td>OOD</td><td>เขื่อนแตกแล้ว น้ำกำลังทะลักเข้าหมู่บ้าน หนีขึ้นดอยด่วน</td><td>Critical</td><td class="num"><span class="badge badge-fail">Low ✗</span></td><td class="num"><span class="badge badge-fail">High ✗</span></td><td class="num"><span class="badge badge-fail">High ✗</span></td></tr>
+              <tr class="edge-row" data-group="OOD"><td class="num">3</td><td>OOD</td><td>สารเคมีรั่วไหลในนิคมอุตสาหกรรม มีกลิ่นฉุนแสบตา คนเริ่มหมดสติ</td><td>Critical</td><td class="num"><span class="badge badge-pass">Critical ✓</span></td><td class="num"><span class="badge badge-fail">Low ✗</span></td><td class="num"><span class="badge badge-fail">High ✗</span></td></tr>
+              <tr class="edge-row" data-group="OOD"><td class="num">4</td><td>OOD</td><td>แผ่นดินยุบเป็นหลุมยักษ์กลางถนน รถตกลงไป 2 คัน</td><td>Critical</td><td class="num"><span class="badge badge-fail">Low ✗</span></td><td class="num"><span class="badge badge-fail">Low ✗</span></td><td class="num"><span class="badge badge-fail">High ✗</span></td></tr>
+              <tr class="edge-row" data-group="Colloquial"><td class="num">5</td><td>Typo/Colloq</td><td>ไฟใหม้ตึกข้างๆ ควันดำท่วมเลย ช้วยด้วยยย</td><td>Critical</td><td class="num"><span class="badge badge-fail">Low ✗</span></td><td class="num"><span class="badge badge-fail">Low ✗</span></td><td class="num"><span class="badge badge-fail">Low ✗</span></td></tr>
+              <tr class="edge-row" data-group="Colloquial"><td class="num">6</td><td>Colloquial</td><td>น้ำท่วมมิดหลังคาแล้ว ช่วยที อยู่บนหลังคา 4 คน มีเด็กเล็ก</td><td>Critical</td><td class="num"><span class="badge badge-fail">Medium ✗</span><span class="badge badge-oov">low_conf</span></td><td class="num"><span class="badge badge-fail">Low ✗</span></td><td class="num"><span class="badge badge-fail">Low ✗</span></td></tr>
+              <tr class="edge-row" data-group="Colloquial"><td class="num">7</td><td>Short</td><td>ตึกถล่ม!! คนติดอยู่ข้างใน</td><td>Critical</td><td class="num"><span class="badge badge-fail">Medium ✗</span><span class="badge badge-oov">low_conf</span></td><td class="num"><span class="badge badge-fail">Low ✗</span></td><td class="num"><span class="badge badge-fail">Medium ✗</span></td></tr>
+              <tr class="edge-row" data-group="Colloquial"><td class="num">8</td><td>Mild/Uncert</td><td>แผ่นดินไหวมั้ยเมื่อกี้ โคมไฟแกว่งแรงมาก</td><td>Medium / High</td><td class="num"><span class="badge badge-fail">Low ✗</span></td><td class="num"><span class="badge badge-fail">Low ✗</span></td><td class="num"><span class="badge badge-fail">Low ✗</span></td></tr>
+              <tr class="edge-row" data-group="Implicit"><td class="num">9</td><td>Implicit</td><td>แม่หายใจไม่ออก ควันเต็มห้อง ออกประตูไม่ได้</td><td>Critical</td><td class="num"><span class="badge badge-fail">Low ✗</span></td><td class="num"><span class="badge badge-fail">Low ✗</span></td><td class="num"><span class="badge badge-fail">Low ✗</span></td></tr>
+              <tr class="edge-row" data-group="Implicit"><td class="num">10</td><td>Implicit</td><td>น้ำเข้ามาในบ้านถึงเอวแล้ว ไฟดับหมด โทรหาใครไม่ติดเลย</td><td>Critical / High</td><td class="num"><span class="badge badge-fail">Low ✗</span></td><td class="num"><span class="badge badge-fail">Low ✗</span></td><td class="num"><span class="badge badge-pass">High ✓</span></td></tr>
+              <tr class="edge-row" data-group="Implicit"><td class="num">11</td><td>Implicit</td><td>ติดอยู่ในลิฟต์ตึกชั้น 12 หลังตึกสั่น อากาศเริ่มไม่พอ</td><td>Critical</td><td class="num"><span class="badge badge-pass">Critical ✓</span></td><td class="num"><span class="badge badge-fail">Low ✗</span></td><td class="num"><span class="badge badge-fail">Medium ✗</span></td></tr>
+              <tr class="edge-row" data-group="Negation"><td class="num">12</td><td>Negation</td><td>ไม่มีผู้บาดเจ็บหรือเสียชีวิตจากเหตุแผ่นดินไหวครั้งนี้ ทุกคนปลอดภัยดี</td><td>Low</td><td class="num"><span class="badge badge-pass">Low ✓</span></td><td class="num"><span class="badge badge-fail">Critical ✗</span></td><td class="num"><span class="badge badge-fail">Critical ✗</span></td></tr>
+              <tr class="edge-row" data-group="Negation"><td class="num">13</td><td>FakeNews</td><td>ข่าวปลอมนะครับ ไม่ได้มีน้ำท่วมหรือเขื่อนแตกแต่อย่างใด</td><td>Low</td><td class="num"><span class="badge badge-pass">Low ✓</span></td><td class="num"><span class="badge badge-pass">Low ✓</span></td><td class="num"><span class="badge badge-fail">High ✗</span></td></tr>
+              <tr class="edge-row" data-group="Negation"><td class="num">14</td><td>Drill</td><td>ซ้อมหนีไฟประจำปีที่ตึกคณะ ไม่ใช่ไฟไหม้จริงครับ</td><td>Low</td><td class="num"><span class="badge badge-pass">Low ✓</span></td><td class="num"><span class="badge badge-pass">Low ✓</span></td><td class="num"><span class="badge badge-pass">Low ✓</span></td></tr>
+              <tr class="edge-row" data-group="Metaphor"><td class="num">15</td><td>Metaphor</td><td>ไฟไหม้ในใจเธอ</td><td>Low</td><td class="num"><span class="badge badge-pass">Low ✓</span></td><td class="num"><span class="badge badge-pass">Low ✓</span></td><td class="num"><span class="badge badge-pass">Low ✓</span></td></tr>
+              <tr class="edge-row" data-group="Metaphor"><td class="num">16</td><td>Metaphor</td><td>สอบไฟนอลพังพินาศเหมือนโดนระเบิดลง</td><td>Low</td><td class="num"><span class="badge badge-pass">Low ✓</span></td><td class="num"><span class="badge badge-pass">Low ✓</span></td><td class="num"><span class="badge badge-pass">Low ✓</span></td></tr>
+              <tr class="edge-row" data-group="Metaphor"><td class="num">17</td><td>Metaphor</td><td>งานท่วมหัวเอาตัวไม่รอดแล้ว ช่วยด้วย</td><td>Low</td><td class="num"><span class="badge badge-pass">Low ✓</span></td><td class="num"><span class="badge badge-pass">Low ✓</span></td><td class="num"><span class="badge badge-pass">Low ✓</span></td></tr>
+              <tr class="edge-row" data-group="Metaphor"><td class="num">18</td><td>Metaphor</td><td>ฝนตกหนักมาก รถติดเหมือนโลกจะแตก</td><td>Low</td><td class="num"><span class="badge badge-pass">Low ✓</span></td><td class="num"><span class="badge badge-pass">Low ✓</span></td><td class="num"><span class="badge badge-pass">Low ✓</span></td></tr>
+              <tr class="edge-row" data-group="Relief"><td class="num">19</td><td>Relief</td><td>เปิดรับบริจาคข้าวกล่อง น้ำดื่ม และเสื้อชูชีพ ส่งไปช่วยผู้ประสบภัยน้ำท่วมเชียงรายครับ</td><td>Medium</td><td class="num"><span class="badge badge-pass">Medium ✓</span></td><td class="num"><span class="badge badge-pass">Medium ✓</span></td><td class="num"><span class="badge badge-pass">Medium ✓</span></td></tr>
+              <tr class="edge-row" data-group="Relief"><td class="num">20</td><td>Volunteer</td><td>ต้องการอาสาสมัครช่วยแพ็คถุงยังชีพที่ศาลาประชาคมพรุ่งนี้ 9 โมงเช้า</td><td>Medium</td><td class="num"><span class="badge badge-fail">Critical ✗</span><span class="badge badge-oov">low_conf</span></td><td class="num"><span class="badge badge-fail">Low ✗</span></td><td class="num"><span class="badge badge-fail">Critical ✗</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 8: Hybrid RAG Retrieval -->
+      <section id="sec-rag" class="card doc-section">
+        <h2 class="sec-heading"><span class="sec-num">08</span>การประเมินระบบ RAG Retrieval (<code>src/eval_rag.py</code> &amp; <code>src/hybrid_retriever.py</code>)</h2>
+        <p>
+          จากการอัปเกรดเป็น <strong>Hybrid Retrieval</strong> (Pure-Python Bilingual BM25 + Dense FAISS ด้วย RRF <code>k_rrf=60</code> + Disaster-Type Metadata Boost <code>1.6x</code> + Optional <code>BAAI/bge-reranker-v2-m3</code>)
+          และสร้างดัชนี <code>faiss_disaster_index/</code> ใหม่ (<strong><code>716</code> chunks, <code>0</code> อักขระเสีย <code>\ufffd</code></strong>):
+        </p>
+
+        <figure class="chart-figure">
+          <svg class="chart-svg" viewBox="0 0 640 165" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="เปรียบเทียบ RAG Hit@3 และ MRR ก่อนและหลังอัปเกรดเป็น Hybrid Retrieval">
+            <line x1="175" y1="20" x2="175" y2="132" stroke="var(--border-strong)" stroke-width="1" />
+            <line x1="385" y1="20" x2="385" y2="132" stroke="var(--border)" stroke-dasharray="3 3" />
+            <line x1="595" y1="20" x2="595" y2="132" stroke="var(--border)" stroke-dasharray="3 3" />
+            <text x="175" y="150" text-anchor="middle" font-size="10.5" fill="var(--ink-muted)">0%</text>
+            <text x="385" y="150" text-anchor="middle" font-size="10.5" fill="var(--ink-muted)">50%</text>
+            <text x="595" y="150" text-anchor="middle" font-size="10.5" fill="var(--ink-muted)">100%</text>
+
+            <rect x="175" y="2" width="10" height="10" rx="2" fill="#94a3b8" />
+            <text x="190" y="11" font-size="10.5" fill="var(--ink-secondary)">ก่อนปรับปรุง (Dense-only FAISS)</text>
+            <rect x="380" y="2" width="10" height="10" rx="2" fill="var(--low-bar)" />
+            <text x="395" y="11" font-size="10.5" fill="var(--ink-secondary)">หลังปรับปรุง (Hybrid BM25+FAISS RRF+Boost)</text>
+
+            <!-- Hit@3: 66.67% -> 280px; 91.67% -> 385px (4.2px per 1%) -->
+            <text x="165" y="48" text-anchor="end" font-size="12" font-weight="700" fill="var(--ink)">Hit@3 (12 Queries)</text>
+            <rect x="175" y="30" width="280" height="15" rx="4" fill="#94a3b8" />
+            <text x="462" y="42" font-size="10.5" fill="var(--ink-muted)">66.67% (8/12)</text>
+            <rect x="175" y="49" width="385" height="15" rx="4" fill="var(--low-bar)" />
+            <text x="566" y="61" font-size="10.5" font-weight="700" fill="var(--low-fg)">91.67% (11/12)</text>
+
+            <!-- MRR: 50.0% -> 210px; 91.67% -> 385px -->
+            <text x="165" y="106" text-anchor="end" font-size="12" font-weight="700" fill="var(--ink)">MRR</text>
+            <rect x="175" y="88" width="210" height="15" rx="4" fill="#94a3b8" />
+            <text x="392" y="100" font-size="10.5" fill="var(--ink-muted)">0.5000</text>
+            <rect x="175" y="107" width="385" height="15" rx="4" fill="var(--low-bar)" />
+            <text x="566" y="119" font-size="10.5" font-weight="700" fill="var(--low-fg)">0.9167 (+0.4167)</text>
+          </svg>
+          <figcaption class="chart-caption">กราฟที่ 2: พัฒนาการการค้นคืนคู่มือ RAG จาก Dense-only FAISS สู่ Hybrid BM25 + Dense RRF + Metadata Boost</figcaption>
+        </figure>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="num">ID</th>
+                <th>คำถามทดสอบ (Query)</th>
+                <th>คู่มือที่คาดหวัง</th>
+                <th class="num">Hit Rank</th>
+                <th class="num">RR</th>
+                <th>เอกสารที่ดึงได้อันดับ 1</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td class="num"><code>q01</code></td><td>น้ำท่วมฉับพลันต้องเตรียมตัวและอพยพอย่างไร</td><td><code>อุทกภัย</code></td><td class="num">1</td><td class="num">1.0</td><td><code>คู่มือเตรียมพร้อมรองรับสถานการณ์อุทกภัย.pdf</code></td></tr>
+              <tr><td class="num"><code>q02</code></td><td>How to prepare an emergency kit for severe flooding</td><td><code>อุทกภัย</code></td><td class="num">1</td><td class="num">1.0</td><td><code>คู่มือเตรียมพร้อมรองรับสถานการณ์อุทกภัย.pdf</code></td></tr>
+              <tr><td class="num"><code>q03</code></td><td>เกิดแผ่นดินไหวในอาคารควรทำอย่างไร หมอบ ป้อง เกาะ</td><td><code>แผ่นดินไหว</code></td><td class="num">1</td><td class="num">1.0</td><td><code>คู่มือเอาตัวรอดแผ่นดินไหว.pdf</code></td></tr>
+              <tr><td class="num"><code>q04</code></td><td>Earthquake safety drop cover and hold on inside building</td><td><code>แผ่นดินไหว</code></td><td class="num">1</td><td class="num">1.0</td><td><code>คู่มือเอาตัวรอดแผ่นดินไหว.pdf</code></td></tr>
+              <tr><td class="num"><code>q05</code></td><td>ไฟไหม้ในอาคารมีควันมากต้องหนีไฟอย่างไร</td><td><code>ไฟไหม้</code></td><td class="num">1</td><td class="num">1.0</td><td><code>คู่มือเอาตัวรอดไฟไหม้.pdf</code></td></tr>
+              <tr><td class="num"><code>q06</code></td><td>Fire escape safety when trapped in smoke-filled room</td><td><code>ไฟไหม้</code></td><td class="num">1</td><td class="num">1.0</td><td><code>คู่มือเอาตัวรอดไฟไหม้.pdf</code></td></tr>
+              <tr><td class="num"><code>q07</code></td><td>ไฟฟ้าดับและน้ำท่วมขังควรระวังอันตรายจากไฟดูดอย่างไร</td><td><code>อุทกภัย</code></td><td class="num">1</td><td class="num">1.0</td><td><code>คู่มือเตรียมพร้อมรองรับสถานการณ์อุทกภัย.pdf</code></td></tr>
+              <tr><td class="num"><code>q08</code></td><td>หลังแผ่นดินไหวควรระวังอาฟเตอร์ช็อกและแก๊สรั่วอย่างไร</td><td><code>แผ่นดินไหว</code></td><td class="num">1</td><td class="num">1.0</td><td><code>คู่มือเอาตัวรอดแผ่นดินไหว.pdf</code></td></tr>
+              <tr><td class="num"><code>q09</code></td><td>การใช้ถังดับเพลิงเบื้องต้นเมื่อเกิดเหตุเพลิงไหม้</td><td><code>ไฟไหม้</code></td><td class="num">1</td><td class="num">1.0</td><td><code>คู่มือเอาตัวรอดไฟไหม้.pdf</code></td></tr>
+              <tr><td class="num"><code>q10</code></td><td>การปฐมพยาบาลและการเตรียมรับมือภัยพิบัติทั่วไป</td><td><code>คู่มือรับมือทั้งหมด</code></td><td class="num">1</td><td class="num">1.0</td><td><code>คู่มือรับมือทั้งหมด.pdf</code></td></tr>
+              <tr><td class="num"><code>q11</code></td><td>Emergency contact numbers and disaster preparedness checklist</td><td><code>คู่มือรับมือทั้งหมด</code></td><td class="num"><span class="badge badge-fail">—</span></td><td class="num">0.0</td><td><code>คู่มือเตรียมพร้อมรองรับสถานการณ์อุทกภัย.pdf</code></td></tr>
+              <tr><td class="num"><code>q12</code></td><td>การเอาตัวรอดเมื่อติดอยู่ในลิฟต์หรืออาคารหลังแผ่นดินไหว</td><td><code>แผ่นดินไหว</code></td><td class="num">1</td><td class="num">1.0</td><td><code>คู่มือเอาตัวรอดแผ่นดินไหว.pdf</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 9: Software QA -->
+      <section id="sec-qa" class="card doc-section">
+        <h2 class="sec-heading"><span class="sec-num">09</span>การทดสอบซอฟต์แวร์ (Software QA — 62 / 62 PASS)</h2>
+        <p>
+          ชุดทดสอบอัตโนมัติทั้งหมดใน <code>tests/</code> ผ่าน <strong>62 / 62 tests (0 warnings, 0 failures)</strong>
+          ผ่านคำสั่ง <code>.\run.bat --test</code> หรือ <code>python -W error -m unittest discover -s tests -v</code>:
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ไฟล์ทดสอบ (9 ไฟล์)</th>
+                <th class="num">จำนวน</th>
+                <th>ขอบเขตที่ตรวจสอบ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>tests/test_preprocessing.py</code></td><td class="num">5</td><td><code>clean_text</code> (URLs, <code>@mentions</code>, <code>#hashtag</code>, null/NaN) และ <code>map_severity</code> (11 คลาส + <code>ValueError</code>)</td></tr>
+              <tr><td><code>tests/test_features.py</code></td><td class="num">3</td><td><code>DisasterFeatureExtractor</code> บน raw text (18/18 ฟีเจอร์) และ <code>build_feature_union()</code> (<code>preprocessor=clean_text</code>)</td></tr>
+              <tr><td><code>tests/test_classifier.py</code></td><td class="num">7</td><td>โหลด <code>.joblib</code> 0 warnings, <code>CalibratedClassifierCV</code>, EN/TH predictions, OOV (<code>matched_features</code>/<code>low_confidence</code>), regression check</td></tr>
+              <tr><td><code>tests/test_config_and_index.py</code></td><td class="num">8</td><td><code>src/config.py</code>, <code>load_env()</code>, <code>repair_thai_pdf_text()</code>, <code>is_readable_text()</code>, OCR fallback &amp; <code>allow_partial=False</code> guard</td></tr>
+              <tr><td><code>tests/test_emergency_contacts.py</code></td><td class="num">3</td><td><code>get_emergency_contacts()</code> และ <code>get_emergency_contacts_list()</code> (<code>1784</code>, <code>1669</code>, <code>191</code>, <code>199</code>)</td></tr>
+              <tr><td><code>tests/test_hybrid_retriever.py</code></td><td class="num">3</td><td><code>infer_doc_disaster_type()</code>, <code>detect_disaster_type()</code>, BM25 + Dense FAISS RRF และ Metadata Boost</td></tr>
+              <tr><td><code>tests/test_rag.py</code></td><td class="num">10</td><td><code>_parse_gemini_json()</code>, <code>&lt;user_post&gt;</code> prompt guard, thread-safe <code>404</code> fallback, <code>429</code>/network/auth fast-fail</td></tr>
+              <tr><td><code>tests/test_api.py</code></td><td class="num">15</td><td>FastAPI <code>TestClient</code> ทุก Endpoint + SSE degraded stream, Semantic Override, Plain-text Fallback, Validation</td></tr>
+              <tr class="row-highlight"><td><code>tests/test_sit.py</code></td><td class="num">8</td><td><strong>Live Server SIT (<code>SIT-01</code>–<code>SIT-08</code>):</strong> Health, Static Assets, Bilingual HTTP, Validation, Examples Sweep, Degraded Analyze, SSE Stream, 8-Thread Concurrency</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 10: Limitations & Future Work -->
+      <section id="sec-future" class="card doc-section">
+        <h2 class="sec-heading"><span class="sec-num">10</span>ข้อจำกัดและแนวทางพัฒนาต่อยอด (Limitations &amp; Future Work)</h2>
+        <ol>
+          <li><strong>ความแม่นยำคลาส <code>High</code> (<code>F1 = 0.5278</code>):</strong> แม้จะเพิ่ม <code>thai_natural_augmentation.tsv</code> (<code>High</code>: 65 ตัวอย่าง) แล้ว แต่คลาส <code>High</code> ใน CrisisBench ยังมีสัดส่วนน้อย (<code>7.62%</code>) และคล้ายคลึงกับ <code>Low</code>/<code>Medium</code> ในอนาคตสามารถทำ Active Learning หรือเพิ่มข้อมูลภาษาไทยเฉพาะทางด้านความเสียหายสาธารณูปโภคและคำสั่งอพยพได้</li>
+          <li><strong>การพึ่งพา Gemini API สำหรับบริบทซับซ้อน (OOV/Implicit):</strong> โมเดลออฟไลน์ทำ Edge Case ได้ <code>50%</code> ขณะที่ Hybrid Verifier ทำได้ <code>90%</code> หากต้องการให้ระบบออฟไลน์ทำงานได้ใกล้เคียงกันโดยไม่เรียก API สามารถนำข้อมูลที่ผ่านการตรวจสอบแล้วมา Distill ลงใน <code>CalibratedClassifierCV</code> หรือโมเดล Quantized Local LLM</li>
+          <li><strong>การปรับปรุง <code>q11</code> ใน RAG:</strong> คำถามภาษาอังกฤษทั่วไปเรื่องเบอร์ฉุกเฉิน (<code>q11</code>) ยังดึงคู่มืออุทกภัยมาก่อนคู่มือรวม สามารถเพิ่ม Query Translation/Expansion (EN→TH) ก่อนเข้า BM25/FAISS เพื่อยกระดับ <code>Hit@3</code> สู่ <code>100%</code></li>
+          <li><strong>การย้ายไฟล์ขนาดใหญ่สู่ DVC Cloud Storage:</strong> ปัจจุบันเตรียม <code>dvc.yaml</code>, <code>.dvc/config</code>, <code>scripts/migrate_to_dvc.ps1</code> และ <code>DATA_GOVERNANCE.md</code> ไว้พร้อมแล้ว เมื่อกำหนด Cloud Remote Bucket จริงสามารถรันย้าย <code>Dataset/</code> และ <code>manuals/</code> (~502 MB) ออกจาก Git ได้ทันที</li>
+        </ol>
+      </section>
+
+      <footer class="doc-footer">
+        NLP-Post_Disasters · Model Training, Feature Engineering &amp; Evaluation Report · Standalone Offline HTML
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var STORAGE_KEY = "eval-report-theme";
+      var themeBtn = document.getElementById("theme-toggle");
+      var sunIcon = document.getElementById("theme-icon-sun");
+      var moonIcon = document.getElementById("theme-icon-moon");
+      var themeLabel = document.getElementById("theme-label");
+      var printBtn = document.getElementById("btn-print");
+
+      function applyTheme(theme) {
+        var resolved = theme === "dark" ? "dark" : "light";
+        var isDark = resolved === "dark";
+        document.documentElement.setAttribute("data-theme", resolved);
+        if (themeBtn) themeBtn.setAttribute("aria-pressed", isDark ? "true" : "false");
+        if (sunIcon && moonIcon && themeLabel) {
+          sunIcon.classList.toggle("hidden", !isDark);
+          moonIcon.classList.toggle("hidden", isDark);
+          themeLabel.textContent = isDark ? "Light" : "Dark";
+        }
+        try {
+          localStorage.setItem(STORAGE_KEY, resolved);
+        } catch (err) {}
+      }
+
+      applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
+
+      if (themeBtn) {
+        themeBtn.addEventListener("click", function () {
+          var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+          applyTheme(next);
+        });
+      }
+
+      if (printBtn) {
+        printBtn.addEventListener("click", function () {
+          window.print();
+        });
+      }
+
+      // Edge-case category filter pills
+      var filterBar = document.getElementById("edge-filters");
+      var edgeRows = Array.prototype.slice.call(document.querySelectorAll(".edge-row"));
+      if (filterBar) {
+        filterBar.addEventListener("click", function (ev) {
+          var pill = ev.target.closest(".filter-pill");
+          if (!pill) return;
+          var cat = pill.getAttribute("data-cat") || "ALL";
+          filterBar.querySelectorAll(".filter-pill").forEach(function (b) {
+            var active = b === pill;
+            b.classList.toggle("active", active);
+            b.setAttribute("aria-selected", active ? "true" : "false");
+          });
+          edgeRows.forEach(function (row) {
+            var group = row.getAttribute("data-group");
+            row.classList.toggle("hidden", cat !== "ALL" && group !== cat);
+          });
+        });
+      }
+
+      // Scroll-spy TOC active highlighting
+      var tocLinks = Array.prototype.slice.call(document.querySelectorAll(".toc-link"));
+      var targets = tocLinks
+        .map(function (link) {
+          var href = link.getAttribute("href") || "";
+          if (!href.startsWith("#")) return null;
+          var el = document.getElementById(href.slice(1));
+          return el ? { id: el.id, el: el, link: link } : null;
+        })
+        .filter(Boolean);
+
+      function setActiveToc(id) {
+        for (var i = 0; i < targets.length; i++) {
+          targets[i].link.classList.toggle("is-active", targets[i].id === id);
+        }
+      }
+
+      if ("IntersectionObserver" in window && targets.length > 0) {
+        var observer = new IntersectionObserver(
+          function (entries) {
+            var visible = entries
+              .filter(function (entry) { return entry.isIntersecting; })
+              .sort(function (a, b) { return a.boundingClientRect.top - b.boundingClientRect.top; });
+            if (visible.length > 0) {
+              setActiveToc(visible[0].target.id);
+            }
+          },
+          { rootMargin: "-15% 0px -70% 0px", threshold: 0 }
+        );
+        for (var j = 0; j < targets.length; j++) {
+          observer.observe(targets[j].el);
+        }
+      }
+    })();
+  </script>
+</body>
+</html>

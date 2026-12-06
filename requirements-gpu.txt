@@ -1,0 +1,8 @@
+# Optional GPU / Deep Learning / Benchmark Dependencies
+# Used by src/benchmark_gpu.py, src/train.py (--model lgbm), and GPU_Model_Benchmark_Colab.ipynb
+torch>=2.4.0
+transformers>=4.45.0,<5.0.0
+accelerate>=0.34.0
+xgboost>=2.1.0
+lightgbm>=4.5.0
+matplotlib>=3.9.0

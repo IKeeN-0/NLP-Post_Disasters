@@ -1,0 +1,14 @@
+# DVC Remote Storage Configuration Template
+# Replace the placeholder URL below with your team's bucket, then run:
+#   dvc remote modify storage url s3://your-bucket/nlp-post-disasters
+#   dvc push
+[core]
+    remote = storage
+    autostage = true
+
+['remote "storage"']
+    # Supported examples:
+    #   S3     : s3://your-bucket/nlp-post-disasters
+    #   GCS    : gs://your-bucket/nlp-post-disasters
+    #   GDrive : gdrive://<folder_id>
+    url = s3://your-bucket/nlp-post-disasters

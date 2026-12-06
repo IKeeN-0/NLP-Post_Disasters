@@ -1,0 +1,8 @@
+{
+  "class_multipliers": {
+    "Critical": 1.3,
+    "High": 2.2,
+    "Medium": 1.15,
+    "Low": 1.0
+  }
+}
