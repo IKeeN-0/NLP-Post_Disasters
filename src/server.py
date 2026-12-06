@@ -173,6 +173,15 @@ def serve_presentation():
     return FileResponse(str(pres_path))
 
 
+@app.get("/report")
+def serve_report():
+    """Serve the standalone evaluation report page."""
+    report_path = PROJECT_ROOT / "EVALUATION_REPORT.html"
+    if not report_path.is_file():
+        raise HTTPException(status_code=404, detail="EVALUATION_REPORT.html not found")
+    return FileResponse(str(report_path))
+
+
 @app.get("/api/health")
 def health():
     """Return live readiness of SVM, FAISS, and Gemini."""

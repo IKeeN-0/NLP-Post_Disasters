@@ -122,6 +122,7 @@ NLP-Post_Disasters/
 ├── ARCHITECTURE.md                             # เอกสารเจาะลึกสถาปัตยกรรมและโมเดล (Markdown)
 ├── ARCHITECTURE.html                           # เอกสารเจาะลึกสถาปัตยกรรมสำหรับนำเสนอ (Standalone HTML + SVG)
 ├── PRESENTATION.html                           # หน้า Showcase / Interactive Demo สำหรับนำเสนอโปรเจกต์ (/presentation)
+├── EVALUATION_REPORT.html                      # รายงานการฝึกสอน วิศวกรรมฟีเจอร์ และการประเมินผลฉบับสมบูรณ์ (/report)
 └── README.md                                   # เอกสารอธิบายโปรเจกต์
 ```
 
@@ -239,6 +240,7 @@ GEMINI_API_KEY=your_gemini_api_key_here
 **API Endpoints & หน้าเว็บหลัก:**
 - `GET /` — หน้าเว็บ Custom Web UI (`web/index.html`)
 - `GET /presentation` — หน้า Showcase สำหรับนำเสนอโปรเจกต์ (`PRESENTATION.html`, รองรับทั้ง Live Mode และ Offline Showcase)
+- `GET /report` — รายงานการฝึกสอน วิศวกรรมฟีเจอร์ และการประเมินผลโมเดล (`EVALUATION_REPORT.html`)
 - `GET /api/health` — ตรวจสอบสถานะความพร้อมของ `SVM`, `FAISS`, และ `Gemini` (ถือว่า `gemini_configured: false` หากไม่ได้ตั้งค่าหรือใช้ค่า placeholder)
 - `GET /api/examples` — ดึงตัวอย่างข้อความทดสอบภาษาไทยและอังกฤษ
 - `POST /api/classify` — ประเมินระดับความรุนแรงทันทีด้วย SVM + คืนค่าความน่าจะเป็น, `matched_features`, `low_confidence` และเบอร์โทรฉุกเฉิน
