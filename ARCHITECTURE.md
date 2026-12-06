@@ -197,8 +197,9 @@ sequenceDiagram
 **เปรียบเทียบ Baseline SVM vs. Calibrated Feature-Engineered `LinearSVC` (`55,018` มิติ + `thai_natural_augmentation.tsv`):**
 - **Baseline SVM (TF-IDF Word 15k + Subword 30k):** Test Set Accuracy **`0.8440`**, Macro-F1 **`0.7479`**
 - **Calibrated FE + `LinearSVC` (`CalibratedClassifierCV(method="sigmoid", cv=3)` + 190 natural Thai posts, `experiments/svm_evaluation.json`):**
-  - **Dev Set (`17,912` ข้อความ):** Accuracy **`86.32%` (`0.8632`)**, Macro-F1 **`0.7618`**, High F1 **`0.5400`**, ECE **`0.0359`**, Brier Score **`0.2030`**
-  - **Test Set (`34,730` ข้อความ):** Accuracy **`85.97%` (`0.8597`)**, Macro-F1 **`0.7561`**, High F1 **`0.5278`**, ECE **`0.0343`**, Brier Score **`0.2066`**
+  - **Dev Set (`17,912` ข้อความ):** Accuracy **`84.89%` (`0.8489`)**, Macro-F1 **`0.7381`**, High F1 **`0.5330`**, ECE **`0.0371`**, Brier Score **`0.2252`**
+  - **Test Set (`34,730` ข้อความ):** Accuracy **`84.49%` (`0.8449`)**, Macro-F1 **`0.7334`**, High F1 **`0.5252`**, ECE **`0.0343`**, Brier Score **`0.2285`**
+  - **หมายเหตุ:** ตัวเลขชุดนี้วัด**หลังตัดชื่อเหตุการณ์ที่ไฟล์ `event_aware_*` เติมไว้หน้าข้อความ** (เช่น `None`, `earthquake`) และตัดข้อความซ้ำระหว่าง train กับ dev/test ซึ่งตรงกับข้อความที่ผู้ใช้พิมพ์จริง ตัวเลขเดิม (Test Macro-F1 `0.7561`) วัดแบบมีชื่อเหตุการณ์นำหน้าจึงสูงเกินจริง ถ้าวัดโมเดลเดิมด้วยข้อความจริง Critical recall เหลือ EN `0.635` / TH `0.673`; โมเดลปัจจุบัน (ตัดคำไทยด้วย PyThaiNLP) ได้ EN `0.764` / TH `0.713` — Baseline SVM, GPU benchmark และ Hybrid Verifier `18/20` ยังเป็นตัวเลขที่วัดด้วยวิธีเดิม เทียบตรงกับชุดนี้ไม่ได้
 
 #### 1.4 เวิร์กโฟลว์การทดสอบบน GPU (`src/benchmark_gpu.py` & `GPU_Model_Benchmark_Colab.ipynb`)
 เพื่อเปรียบเทียบโมเดล Classical ML + Feature Engineering กับโมเดล Deep Learning / Gradient Boosting ขนาดใหญ่ ทีมได้สร้างสคริปต์ `src/benchmark_gpu.py` และ Notebook `GPU_Model_Benchmark_Colab.ipynb` สำหรับรันบน **Google Colab GPU (T4 / L4 / A100)** โดยแบ่งเป็น 2 การทดลอง:
@@ -230,7 +231,7 @@ sequenceDiagram
      - คำเปรียบเปรย / สแลงที่ไม่ใช่ภัยพิบัติจริง → `Low`
      - ภัยพิบัติหายาก / OOV ที่คุกคามชีวิตโดยนัย → `Critical` หรือ `High`
      - การเปิดรับบริจาค อาสาสมัคร ถุงยังชีพ ศูนย์พักพิง (ไม่มีผู้ติดค้าง) → `Medium` (Explicit `Medium` Rubric)
-   - **ผลทดสอบ 20 Weird Thai Edge Cases (`src/eval_edge_cases.py`):** โมเดล Production **FE + SVM (18/18 raw-text features)** ทำความแม่นยำได้ **`10/20 (50.0%)`** (`experiments/edge_case_results.json`, เพิ่มขึ้นจาก Baseline SVM `8/20 (40%)`) และเมื่อเปิดใช้งาน **Hybrid Semantic Verifier (`--hybrid`)** ร่วมกับ `GEMINI_API_KEY` ที่พร้อมใช้งาน ความแม่นยำใน benchmark เพิ่มขึ้นเป็น **`18/20 (90%)`** (หมายเหตุ: ไฟล์ `experiments/edge_case_results.json` ปัจจุบันบันทึกผล `SVM-only = 10/20 (50.0%)` โดยมี `hybrid_enabled: false`) พร้อม Plain-text Fallback หาก JSON parse ไม่สำเร็จ รวมถึงอัปเดตเบอร์ฉุกเฉินตาม `verified_severity` อัตโนมัติ
+   - **ผลทดสอบ 20 Weird Thai Edge Cases (`src/eval_edge_cases.py`):** โมเดล Production **FE + SVM (18/18 raw-text features)** ทำความแม่นยำได้ **`14/20 (70.0%)` (รวมกฎความปลอดภัย)** (`experiments/edge_case_results.json`, เพิ่มขึ้นจาก Baseline SVM `8/20 (40%)`) และเมื่อเปิดใช้งาน **Hybrid Semantic Verifier (`--hybrid`)** ร่วมกับ `GEMINI_API_KEY` ที่พร้อมใช้งาน ความแม่นยำใน benchmark เพิ่มขึ้นเป็น **`18/20 (90%)`** (หมายเหตุ: ไฟล์ `experiments/edge_case_results.json` ปัจจุบันบันทึกผล `SVM-only = 10/20 (50.0%)` โดยมี `hybrid_enabled: false`) พร้อม Plain-text Fallback หาก JSON parse ไม่สำเร็จ รวมถึงอัปเดตเบอร์ฉุกเฉินตาม `verified_severity` อัตโนมัติ
 2. **Deterministic Emergency Hotlines (`src/emergency_contacts.py`):**
    - แทนที่จะให้ LLM ท่องจำเบอร์โทรฉุกเฉิน (ซึ่งเสี่ยงต่อการ Hallucinate เบอร์ผิด) ระบบใช้วิธี Inject เบอร์โทรฉุกเฉินที่ตรวจสอบแล้วแบบตายตัวเมื่อระดับความรุนแรงเป็น `Critical` หรือ `High` ได้แก่:
      - **`1784`** — ปภ. สายด่วนนิรภัย (กรมป้องกันและบรรเทาสาธารณภัย)

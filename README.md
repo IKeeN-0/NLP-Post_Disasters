@@ -47,6 +47,32 @@
 
 ---
 
+## 🛡️ Guardrails (ความปลอดภัยของระบบ)
+
+ทุกการตรวจอยู่ใน [`src/guardrails.py`](src/guardrails.py) ทำงานด้วยโค้ด ไม่ต้องเรียก LLM เพิ่ม
+
+| ขั้น | Guardrail | ผลเมื่อเจอ |
+|---|---|---|
+| ขาเข้า | `check_input` ข้อความที่มีแต่อีโมจิ/ลิงก์/ตัวเลข หรือไม่มีอักษรไทย/อังกฤษเลย | HTTP 422 พร้อมข้อความภาษาไทย |
+| ขาเข้า | ภาษาที่ไม่รองรับปนเกินครึ่ง | วิเคราะห์ต่อ แต่ `low_confidence=true` + `input_warnings` |
+| ขาเข้า | Rate limit `RATE_LIMIT_PER_MIN` (ค่าเริ่มต้น 10 ครั้ง/นาที/IP) บน `/api/analyze*` | HTTP 429 |
+| ขาเข้า | CORS อนุญาตเฉพาะ `localhost` / `127.0.0.1` (เพิ่มด้วย `ALLOWED_ORIGINS`) | เบราว์เซอร์จากโดเมนอื่นเรียก API ไม่ได้ |
+| ขั้น ① | **กฎความปลอดภัย (ยกระดับอย่างเดียว)** คำขอความช่วยเหลือบุคคลที่หนึ่ง เช่น "ช่วยด้วย", "ติดอยู่", "trapped", "can't breathe" → Critical; "แก๊สรั่ว", "gas leak" → High ข้ามคำที่อยู่หลังคำปฏิเสธหรือคำสมมติ ("ไม่มีคนติดอยู่", "ถ้าติดอยู่ในลิฟต์", "what if") | `rule_override`, `matched_keywords` |
+| ขั้น ① | คำอันตรายในรายการ แต่โมเดลตอบ Low | `low_confidence=true` |
+| ก่อนส่ง Gemini | `redact_pii` ซ่อนเบอร์โทร / เลขบัตรประชาชน / อีเมล | `pii_redacted` |
+| Gemini | `safety_settings` = `BLOCK_ONLY_HIGH`, temperature 0.2; คำตอบที่ถูกบล็อกหรือว่างไม่ลองซ้ำ | `gemini_ok=false` + `gemini_error` |
+| หลัง Gemini | `guard_llm_output` ไม่ใช้คำตอบที่มีร่องรอย prompt injection, ถ้อยคำหยาบ/ประชด, คำแนะนำที่ขัดแนวปฏิบัติฉุกเฉิน (ห้ามโทรสายด่วน, ให้โอนเงิน, ไม่ต้องอพยพ, เบอร์ที่เขียนเป็นตัวหนังสือ) หรือไม่ใช่ภาษาไทย | แสดงข้อความคู่มือแทน (`advice_source="manual"`) และ**ไม่ใช้ระดับที่ Gemini เสนอ** |
+| หลัง Gemini | ลบลิงก์ที่ไม่มีในคู่มือ, เตือนเบอร์ที่ไม่ใช่สายด่วนและไม่มีในคู่มือ, ตัดคำตอบยาวเกิน 4,000 ตัวอักษร | `advice_guard_notes` |
+| หลัง Gemini | `resolve_severity` Gemini ปรับระดับขึ้นได้อิสระ ลดได้ครั้งละไม่เกิน 1 ระดับ และ**ไม่ลด Critical** | `severity_guard_note` |
+| ขาออก | สายด่วน: Critical/High ได้ครบ 4 เบอร์, Medium/Low ได้ 1784 และ 1669 เสมอ | `emergency_contacts` |
+| Log | `logs/requests-YYYY-MM-DD.jsonl` เก็บข้อความที่ซ่อน PII แล้ว + ผลแต่ละขั้น ปิดด้วย `LOG_REQUESTS=0` | |
+
+**ข้อแลกเปลี่ยนที่ตั้งใจเลือก:** กฎความปลอดภัยและการห้ามลด Critical ทำให้ข้อความเปรียบเปรยที่มีคำขอความช่วยเหลือ เช่น "งานท่วมหัวเอาตัวไม่รอดแล้ว ช่วยด้วย" ได้ Critical ระบบยอมประเมินเกินจริงดีกว่าพลาดเหตุวิกฤตจริง
+
+**ยังไม่ครอบคลุม:** ไม่ได้ตรวจว่าทุกขั้นตอนในคำตอบมาจากคู่มือจริง, การตรวจ injection/ถ้อยคำใช้รายการคำ (คำตอบที่ถูกชักจูงแบบแนบเนียนอาจผ่าน), ไม่ซ่อนชื่อคนและที่อยู่
+
+---
+
 ## 📁 โครงสร้างโปรเจกต์ (Project Structure)
 
 ```text
@@ -175,8 +201,9 @@ NLP-Post_Disasters/
 - **เหตุผลที่ผสานทั้งคู่ด้วย `FeatureUnion` + 18 Engineered Features (`src/features.py`) ในโมเดล Production:**
   - **Word-level (`ngram=(1, 3)`, `max_features=20,000`, `sublinear_tf=True`):** เก็บบริบทระดับคำและวลีภาษาอังกฤษ (เช่น `flash flood`, `gas leak`, `trapped inside`) ได้ชัดเจน
   - **Subword-level (`char_wb`, `ngram=(3, 5)`, `max_features=35,000`, `sublinear_tf=True`):** เก็บโครงสร้างคำภาษาไทยที่ไม่เว้นวรรค รวมถึงคำสะกดผิดและคำศัพท์เฉพาะทางของทั้ง 2 ภาษา
-  - **18 Bilingual Engineered Features + `CalibratedClassifierCV` + Natural Thai Augmentation:** Stage 1 ส่ง **raw post text** เข้าสู่ `best_vectorizer.joblib` (`FeatureUnion`: Word 20k + Subword 35k + 18 Engineered = **`55,018` มิติ**) แล้วทำนายด้วย `CalibratedClassifierCV(LinearSVC, method="sigmoid", cv=3)` ที่ฝึกเสริมด้วย `Dataset/thai_natural_augmentation.tsv` (`190` โพสต์ภาษาไทยธรรมชาติ, 0 leakage) ทำผลลัพธ์บน Dev Set (`17,912` ข้อความ) ได้ **Accuracy `86.32%` (`0.8632`) / Macro-F1 `0.7618` / High F1 `0.5400` / ECE `0.0359` / Brier `0.2030`** และ Test Set (`34,730` ข้อความ) ได้ **Accuracy `85.97%` (`0.8597`) / Macro-F1 `0.7561` / High F1 `0.5278` / ECE `0.0343` / Brier `0.2066`** (`experiments/svm_evaluation.json`, เทียบกับ Baseline SVM `0.8440` / `0.7479`)
-  - **OOV / Low-Confidence + Hybrid Gemini Verifier + Hybrid RAG (`BM25 + Dense RRF`):** `DisasterSeverityClassifier` ตรวจจับคำศัพท์นอกชุดข้อมูลฝึก (`matched_features`, `low_confidence`) และส่งต่อให้ **Gemini 3.5 Flash Lite Semantic Verifier** (ป้องกัน Prompt Injection ด้วย `<user_post>` delimiters) — บนชุดทดสอบ **20 Weird Thai Edge Cases** (`src/eval_edge_cases.py`), โมเดล **Calibrated FE+SVM** ทำได้ **`10/20 (50.0%)`** (`experiments/edge_case_results.json`) และ **Hybrid Verifier** ทำได้ **`18/20 (90%)`**; ด้าน **Hybrid RAG (`src/hybrid_retriever.py`)** ที่ผสาน BM25 + Dense FAISS (`716` chunks, **`0` `\ufffd` chars**) ด้วย RRF (`k_rrf=60`) + Disaster-Type Metadata Boost (`1.6x`) + Optional `BAAI/bge-reranker-v2-m3` ทำ **`Hit@3 = 91.67%` (`0.9167`)** และ **`MRR = 0.9167`** (`experiments/rag_eval_results.json`, เพิ่มจาก Dense-only `0.6667` / `0.5000`)
+  - **18 Bilingual Engineered Features + `CalibratedClassifierCV` + Natural Thai Augmentation:** Stage 1 ส่ง **raw post text** เข้าสู่ `best_vectorizer.joblib` (`FeatureUnion`: Word 20k + Subword 35k + 18 Engineered = **`55,018` มิติ**) แล้วทำนายด้วย `CalibratedClassifierCV(LinearSVC, method="sigmoid", cv=3)` ที่ฝึกเสริมด้วย `Dataset/thai_natural_augmentation.tsv` (`190` โพสต์ภาษาไทยธรรมชาติ, 0 leakage) ทำผลลัพธ์บน Dev Set (`17,912` ข้อความ) ได้ **Accuracy `84.89%` (`0.8489`) / Macro-F1 `0.7381` / High F1 `0.5330` / ECE `0.0371` / Brier `0.2252`** และ Test Set (`34,730` ข้อความ) ได้ **Accuracy `84.49%` (`0.8449`) / Macro-F1 `0.7334` / High F1 `0.5252` / ECE `0.0343` / Brier `0.2285`** (`experiments/svm_evaluation.json`, เทียบกับ Baseline SVM `0.8440` / `0.7479`)
+    - ตัวเลขชุดนี้วัด**หลังตัดชื่อเหตุการณ์ที่ไฟล์ `event_aware_*` เติมไว้หน้าข้อความ** (เช่น `None`, `earthquake`) และตัดข้อความซ้ำระหว่าง train กับ dev/test ซึ่งตรงกับข้อความที่ผู้ใช้พิมพ์จริง ตัวเลขเดิม (Test Macro-F1 `0.7561`) วัดแบบมีชื่อเหตุการณ์นำหน้าจึงสูงเกินจริง ถ้าวัดโมเดลเดิมด้วยข้อความจริง Critical recall เหลือ EN `0.635` / TH `0.673`; โมเดลปัจจุบัน (ตัดคำไทยด้วย PyThaiNLP) ได้ EN `0.764` / TH `0.713` — Baseline SVM, GPU benchmark และ Hybrid Verifier `18/20` ยังเป็นตัวเลขที่วัดด้วยวิธีเดิม เทียบตรงกับชุดนี้ไม่ได้
+  - **OOV / Low-Confidence + Hybrid Gemini Verifier + Hybrid RAG (`BM25 + Dense RRF`):** `DisasterSeverityClassifier` ตรวจจับคำศัพท์นอกชุดข้อมูลฝึก (`matched_features`, `low_confidence`) และส่งต่อให้ **Gemini 3.5 Flash Lite Semantic Verifier** (ป้องกัน Prompt Injection ด้วย `<user_post>` delimiters) — บนชุดทดสอบ **20 Weird Thai Edge Cases** (`src/eval_edge_cases.py`), โมเดล **Calibrated FE+SVM** ทำได้ **`14/20 (70.0%)` (รวมกฎความปลอดภัย)** (`experiments/edge_case_results.json`) และ **Hybrid Verifier** ทำได้ **`18/20 (90%)`**; ด้าน **Hybrid RAG (`src/hybrid_retriever.py`)** ที่ผสาน BM25 + Dense FAISS (`716` chunks, **`0` `\ufffd` chars**) ด้วย RRF (`k_rrf=60`) + Disaster-Type Metadata Boost (`1.6x`) + Optional `BAAI/bge-reranker-v2-m3` ทำ **`Hit@3 = 91.67%` (`0.9167`)** และ **`MRR = 0.9167`** (`experiments/rag_eval_results.json`, เพิ่มจาก Dense-only `0.6667` / `0.5000`)
 
 ---
 
