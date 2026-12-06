@@ -1240,7 +1240,7 @@
               </tr>
               <tr>
                 <td><code>src/features.py</code></td>
-                <td><code>DisasterFeatureExtractor</code> (18 bilingual engineered features บน Raw Text + <code>MaxAbsScaler</code>) และ <code>build_feature_union()</code> ที่ใช้ <code>preprocessor=clean_text</code> เฉพาะ TF-IDF (<code>55,018</code> มิติ)</td>
+                <td><code>DisasterFeatureExtractor</code> (18 bilingual engineered features บน Raw Text พร้อม ASCII word-boundary matching + <code>MaxAbsScaler</code>) และ <code>build_feature_union()</code> ที่ใช้ <code>preprocessor=clean_text</code> เฉพาะ TF-IDF (<code>55,018</code> มิติ)</td>
               </tr>
               <tr>
                 <td><code>src/train.py</code></td>
@@ -1280,7 +1280,7 @@
               </tr>
               <tr>
                 <td><code>src/server.py</code></td>
-                <td>FastAPI app ให้บริการ <code>web/</code> และ Endpoints (<code>/api/health</code>, <code>/api/examples</code>, <code>/api/classify</code>, <code>/api/analyze</code>, <code>/api/analyze/stream</code> พร้อม SSE <code>error</code> guard) และ Pydantic Validation</td>
+                <td>FastAPI app พร้อม <code>CORSMiddleware</code> ให้บริการ <code>web/</code>, <code>/presentation</code> และ Endpoints (<code>/api/health</code>, <code>/api/examples</code>, <code>/api/classify</code>, <code>/api/analyze</code>, <code>/api/analyze/stream</code> พร้อม SSE <code>error</code> guard) และ Pydantic Validation</td>
               </tr>
               <tr>
                 <td><code>app.py</code></td>
@@ -1289,6 +1289,10 @@
               <tr>
                 <td><code>web/index.html</code>, <code>styles.css</code>, <code>app.js</code></td>
                 <td>Custom Web UI (Light/Dark mode, 3-stage SSE Stepper, <code>AbortController</code>, SSE <code>error</code> handling, auto-expand <code>#docs-details</code> เมื่อ Gemini ล้มเหลว, XSS-escaped Markdown, LocalStorage History)</td>
+              </tr>
+              <tr>
+                <td><code>PRESENTATION.html</code></td>
+                <td>Interactive Product Showcase &amp; Technical Report แบบ Standalone (เปิดตรงจาก <code>file://</code> หรือผ่าน <code>GET /presentation</code> พร้อม Live SSE Demo, ผล Benchmark และ Confusion Matrix)</td>
               </tr>
               <tr>
                 <td><code>tests/*.py</code></td>
@@ -1620,11 +1624,11 @@
               </ul>
             </div>
             <div class="info-box">
-              <h4>Experiment B — <code>Fine-tuned xlm-roberta-base GPU BF16</code></h4>
+              <h4>Experiment B — <code>Fine-tuned xlm-roberta-base (Tesla T4 GPU)</code></h4>
               <ul>
-                <li>Fine-tune โมเดล Transformer 2 ภาษาด้วย <code>torch.amp.autocast("cuda", dtype=torch.bfloat16)</code></li>
+                <li>Fine-tune โมเดล Transformer 2 ภาษาด้วย mixed precision (<code>FP16</code> บน Tesla T4 / <code>BF16</code> บน Ampere+)</li>
                 <li><code>batch_size=64</code>, <code>max_length=96</code>, <code>lr=2e-5</code>, <code>epochs=2</code>, Class-weighted <code>CrossEntropyLoss</code></li>
-                <li><strong>ผลบน Tesla T4:</strong> Dev <code>0.8456</code> / <code>0.7866</code> · Test <code>0.8447</code> / <code>0.7865</code> · Edge <code>7/20</code> (<code>4,658.7s</code>, <code>17.88 ms</code>)</li>
+                <li><strong>ผลบน Tesla T4:</strong> Dev <code>0.8456</code> / <code>0.7866</code> · Test <code>0.8447</code> / <code>0.7865</code> · Edge <code>7/20 (35%)</code> (<code>4,658.7s</code>, <code>17.88 ms</code>)</li>
               </ul>
             </div>
           </div>

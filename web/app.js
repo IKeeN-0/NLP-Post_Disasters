@@ -868,6 +868,7 @@
       stage_timings: {},
     };
     let receivedDone = false;
+    let receivedStreamError = false;
     let lastProgress = 16;
 
     const isCancelled = () => requestId !== state.activeRequestId || controller.signal.aborted;
@@ -978,7 +979,24 @@
           addHistoryItem(rawText, "analyze", assembled);
           pollHealth(false);
         } else if (evt.stage === "error") {
-          throw new Error(evt.detail || "เกิดข้อผิดพลาดระหว่างประมวลผล");
+          receivedStreamError = true;
+          const detail = String(evt.detail || "เกิดข้อผิดพลาดระหว่างประมวลผล");
+          for (const stepKey of ["svm", "faiss", "gemini"]) {
+            const el = dom["step-" + stepKey];
+            const cur = el ? el.getAttribute("data-state") : "";
+            if (cur === "active" || cur === "idle") {
+              setStepState(stepKey, "warn", "เกิดข้อผิดพลาด", detail);
+            }
+          }
+          setPipelineProgress(lastProgress, false);
+          setPendingNote("");
+          state.lastFailedMode = "analyze";
+          if (assembled.severity) {
+            renderSeverityNotices(assembled, { isAnalyze: true, isStreamingPending: false });
+          } else {
+            restoreIdleOrResultView();
+          }
+          showInputError("เกิดข้อผิดพลาดระหว่างประมวลผล: " + detail, { showRetry: true });
         }
       },
       isCancelled
@@ -987,6 +1005,10 @@
     if (!isCancelled()) {
       state.abortController = null;
       setPendingNote("");
+
+      if (receivedStreamError) {
+        return;
+      }
 
       if (!receivedDone) {
         // Premature SSE EOF: stop active spinners and surface explicit retryable error

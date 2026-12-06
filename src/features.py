@@ -74,8 +74,35 @@ _DIGIT_RE = re.compile(r"\d")
 _HASHTAG_RE = re.compile(r"#[\w\u0E00-\u0E7F]+")
 
 
+def _compile_lexicon_matchers(
+    lexicon: tuple[str, ...],
+) -> tuple[tuple[re.Pattern[str], ...], tuple[str, ...]]:
+    ascii_patterns = tuple(
+        re.compile(rf"\b{re.escape(term)}\b")
+        for term in lexicon
+        if term.isascii()
+    )
+    non_ascii_terms = tuple(term for term in lexicon if not term.isascii())
+    return ascii_patterns, non_ascii_terms
+
+
+_LEXICON_MATCHERS: dict[tuple[str, ...], tuple[tuple[re.Pattern[str], ...], tuple[str, ...]]] = {
+    lex: _compile_lexicon_matchers(lex)
+    for lex in (
+        CRITICAL_LEXICON,
+        HIGH_LEXICON,
+        MEDIUM_LEXICON,
+        NEGATION_LEXICON,
+        METAPHOR_LEXICON,
+    )
+}
+
+
 def _count_lexicon_hits(text_lower: str, lexicon: tuple[str, ...]) -> int:
-    return sum(1 for term in lexicon if term in text_lower)
+    ascii_patterns, non_ascii_terms = _LEXICON_MATCHERS.get(lexicon) or _compile_lexicon_matchers(lexicon)
+    ascii_hits = sum(1 for pat in ascii_patterns if pat.search(text_lower))
+    thai_hits = sum(1 for term in non_ascii_terms if term in text_lower)
+    return ascii_hits + thai_hits
 
 
 class DisasterFeatureExtractor(BaseEstimator, TransformerMixin):

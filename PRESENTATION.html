@@ -1,0 +1,1909 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NLP-Post_Disasters — Product Showcase &amp; Technical Report</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem("disaster-showcase-theme") === "dark") {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --bg-alt: #f8fafc;
+      --surface: #ffffff;
+      --surface-subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --ink: #0f172a;
+      --ink-secondary: #334155;
+      --muted: #64748b;
+      --brand: #2563eb;
+      --brand-hover: #1d4ed8;
+      --brand-soft: #eff6ff;
+      --crit-bg: #fef2f2;
+      --crit-fg: #b91c1c;
+      --crit-bar: #dc2626;
+      --high-bg: #fff7ed;
+      --high-fg: #c2410c;
+      --high-bar: #ea580c;
+      --med-bg: #eff6ff;
+      --med-fg: #1d4ed8;
+      --med-bar: #2563eb;
+      --low-bg: #ecfdf5;
+      --low-fg: #047857;
+      --low-bar: #10b981;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 8px 30px rgba(15, 23, 42, 0.06);
+      --radius: 16px;
+      --radius-sm: 10px;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #09090b;
+      --bg-alt: #0f0f13;
+      --surface: #111114;
+      --surface-subtle: #18181b;
+      --border: #27272a;
+      --border-strong: #3f3f46;
+      --ink: #fafafa;
+      --ink-secondary: #d4d4d8;
+      --muted: #a1a1aa;
+      --brand: #60a5fa;
+      --brand-hover: #3b82f6;
+      --brand-soft: rgba(59, 130, 246, 0.14);
+      --crit-bg: rgba(239, 68, 68, 0.14);
+      --crit-fg: #fca5a5;
+      --crit-bar: #ef4444;
+      --high-bg: rgba(249, 115, 22, 0.14);
+      --high-fg: #fdba74;
+      --high-bar: #f97316;
+      --med-bg: rgba(59, 130, 246, 0.14);
+      --med-fg: #93c5fd;
+      --med-bar: #3b82f6;
+      --low-bg: rgba(16, 185, 129, 0.14);
+      --low-fg: #6ee7b7;
+      --low-bar: #10b981;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: "IBM Plex Sans Thai", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Sticky Navbar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 0.96rem;
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .brand-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--brand);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .nav-links a {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--muted);
+      text-decoration: none;
+      transition: color 150ms ease;
+    }
+    .nav-links a:hover { color: var(--ink); }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Buttons */
+    .btn {
+      appearance: none;
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px solid transparent;
+      transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary {
+      background: var(--ink);
+      color: var(--bg);
+    }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-brand {
+      background: var(--brand);
+      color: #ffffff;
+    }
+    .btn-brand:hover { background: var(--brand-hover); }
+    .btn-outline {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--border-strong);
+    }
+    .btn-outline:hover { background: var(--surface-subtle); }
+    .btn-sm { padding: 6px 12px; font-size: 0.8rem; border-radius: 8px; }
+
+    /* Sections */
+    section.band {
+      padding: 72px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    section.band-alt { background: var(--bg-alt); }
+
+    .section-head {
+      max-width: 720px;
+      margin-bottom: 36px;
+    }
+    .eyebrow {
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--brand);
+      margin-bottom: 8px;
+    }
+    .section-title {
+      font-size: 1.95rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.25;
+      color: var(--ink);
+    }
+    .section-desc {
+      font-size: 0.98rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 72px 0 64px;
+      border-bottom: 1px solid var(--border);
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--brand-soft);
+      color: var(--brand);
+      border: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .hero-title {
+      font-size: 2.85rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.18;
+      max-width: 880px;
+      color: var(--ink);
+    }
+    .hero-subtitle {
+      font-size: 1.1rem;
+      color: var(--ink-secondary);
+      max-width: 740px;
+      margin-top: 18px;
+    }
+    .hero-cta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 28px;
+    }
+
+    /* Grids & Cards */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .grid-2-wide { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 24px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+
+    .kpi-grid { margin-top: 44px; }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+    }
+    .kpi-val {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card-subtle {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 18px 20px;
+    }
+    .card-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 8px;
+    }
+    .card-text { font-size: 0.88rem; color: var(--ink-secondary); }
+
+    /* Pills */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+    .pill-crit { background: var(--crit-bg); color: var(--crit-fg); }
+    .pill-high { background: var(--high-bg); color: var(--high-fg); }
+    .pill-med  { background: var(--med-bg);  color: var(--med-fg); }
+    .pill-low  { background: var(--low-bg);  color: var(--low-fg); }
+    .pill-neutral { background: var(--surface-subtle); color: var(--ink-secondary); border: 1px solid var(--border); }
+
+    /* Embedded Live Demo Frame */
+    .demo-window {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+    .demo-chrome {
+      padding: 12px 20px;
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .demo-chrome-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .win-dots { display: inline-flex; gap: 6px; }
+    .win-dots span { width: 10px; height: 10px; border-radius: 50%; background: var(--border-strong); }
+    .mode-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: var(--low-bg);
+      color: var(--low-fg);
+    }
+    .mode-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+    .demo-body {
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 0.95fr 1.05fr;
+      gap: 24px;
+      align-items: start;
+    }
+    .demo-label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 8px;
+    }
+    .demo-textarea {
+      width: 100%;
+      min-height: 118px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.92rem;
+      line-height: 1.55;
+      resize: vertical;
+    }
+    .demo-textarea:focus {
+      outline: 2px solid var(--brand);
+      outline-offset: 1px;
+      border-color: var(--brand);
+    }
+    .demo-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .scenario-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 14px;
+    }
+    .scenario-chip {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+    }
+    .scenario-chip:hover {
+      border-color: var(--brand);
+      color: var(--ink);
+      background: var(--brand-soft);
+    }
+
+    /* 3-Step Flow Bar inside Demo */
+    .stepper {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      background: var(--bg-alt);
+      margin-bottom: 14px;
+    }
+    .stepper-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .step-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .step-item.active { color: var(--ink); font-weight: 600; }
+    .step-item.done { color: var(--low-fg); font-weight: 600; }
+    .step-item.warn { color: var(--high-fg); font-weight: 600; }
+    .step-num {
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      border: 1.5px solid currentColor;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.7rem;
+      flex-shrink: 0;
+    }
+    .step-track {
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border);
+      overflow: hidden;
+    }
+    .step-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--brand);
+      transition: width 280ms ease;
+    }
+
+    .demo-result-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 16px 18px;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .demo-sev-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .override-note {
+      font-size: 0.8rem;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--brand-soft);
+      color: var(--ink);
+      border-left: 3px solid var(--brand);
+    }
+    .hotline-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .hotline-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .hotline-item:hover { border-color: var(--brand); }
+    .hotline-num { font-weight: 700; color: var(--crit-fg); font-size: 0.92rem; }
+    .advice-box {
+      font-size: 0.86rem;
+      color: var(--ink-secondary);
+      line-height: 1.68;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      word-break: break-word;
+    }
+    .advice-box > *:first-child { margin-top: 0; }
+    .advice-box > *:last-child { margin-bottom: 0; }
+    .advice-box p { margin: 0 0 8px; }
+    .advice-box ul, .advice-box ol { margin: 0 0 10px; padding-left: 20px; }
+    .advice-box li { margin-bottom: 4px; }
+    .advice-box strong { color: var(--ink); font-weight: 600; }
+    .advice-box h1, .advice-box h2, .advice-box h3, .advice-box h4 {
+      color: var(--ink);
+      font-size: 0.92rem;
+      font-weight: 700;
+      margin: 12px 0 6px;
+    }
+    .advice-box code {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82em;
+    }
+    .manual-details {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      background: var(--surface-subtle);
+    }
+    .manual-details summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .manual-chunk {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      color: var(--ink-secondary);
+    }
+
+    /* Tabs */
+    .tabs {
+      display: inline-flex;
+      gap: 6px;
+      padding: 4px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 140ms ease, color 140ms ease;
+    }
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-sm);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Bar Charts & Tables */
+    .bar-list { display: flex; flex-direction: column; gap: 12px; }
+    .bar-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.84rem;
+      margin-bottom: 5px;
+    }
+    .bar-label { font-weight: 600; color: var(--ink); }
+    .bar-val { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink-secondary); }
+    .bar-track { height: 10px; border-radius: 999px; background: var(--border); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 320ms ease; }
+
+    .stacked-bar {
+      display: flex;
+      height: 30px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+    .stacked-seg {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { font-size: 0.76rem; font-weight: 600; color: var(--muted); background: var(--surface-subtle); }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tr.highlight-row td { background: var(--brand-soft); font-weight: 600; }
+
+    .cm-table { width: 100%; border-collapse: separate; border-spacing: 5px; font-size: 0.82rem; }
+    .cm-table th { background: transparent; border: none; text-align: center; padding: 6px 4px; color: var(--muted); }
+    .cm-table td {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      text-align: center;
+      padding: 12px 6px;
+      font-variant-numeric: tabular-nums;
+      transition: transform 120ms ease, border-color 120ms ease;
+    }
+    .cm-table td:hover { transform: scale(1.03); border-color: var(--brand); }
+    .cm-main { font-weight: 700; font-size: 0.94rem; display: block; }
+    .cm-pct { font-size: 0.72rem; opacity: 0.82; display: block; }
+
+    .svg-box {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      overflow-x: auto;
+    }
+    .svg-box svg { width: 100%; height: auto; display: block; min-width: 680px; }
+
+    .clean-list { list-style: none; display: flex; flex-direction: column; gap: 9px; font-size: 0.88rem; color: var(--ink-secondary); }
+    .clean-list li { position: relative; padding-left: 16px; }
+    .clean-list li::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 10px;
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--brand);
+    }
+    .clean-list strong { color: var(--ink); }
+
+    .callout {
+      background: var(--brand-soft);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--brand);
+      border-radius: var(--radius-sm);
+      padding: 14px 18px;
+      font-size: 0.88rem;
+      color: var(--ink);
+    }
+
+    footer.site-footer {
+      padding: 36px 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    @media (max-width: 920px) {
+      .nav-links { display: none; }
+      .hero-title { font-size: 2rem; }
+      .grid-2, .grid-2-wide, .grid-3, .grid-4, .demo-body { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      html,
+      html[data-theme="dark"],
+      body {
+        --bg: #ffffff !important;
+        --bg-alt: #f8fafc !important;
+        --surface: #ffffff !important;
+        --surface-subtle: #f1f5f9 !important;
+        --border: #d1d5db !important;
+        --border-strong: #9ca3af !important;
+        --ink: #0f172a !important;
+        --ink-secondary: #334155 !important;
+        --muted: #475569 !important;
+        --brand: #2563eb !important;
+        --brand-soft: #eff6ff !important;
+        --crit-bg: #fef2f2 !important;
+        --crit-fg: #b91c1c !important;
+        --high-bg: #fff7ed !important;
+        --high-fg: #c2410c !important;
+        --med-bg: #eff6ff !important;
+        --med-fg: #1d4ed8 !important;
+        --low-bg: #ecfdf5 !important;
+        --low-fg: #047857 !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+      }
+      .navbar, .demo-actions, .scenario-list, .tabs { display: none !important; }
+      .tab-panel { display: block !important; margin-bottom: 20px; }
+      section.band { padding: 28px 0; }
+      .card, .demo-window { box-shadow: none !important; break-inside: avoid; }
+      tr { break-inside: avoid; }
+      thead { display: table-header-group; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sticky Navigation -->
+  <header class="navbar">
+    <div class="nav-inner">
+      <a class="brand" href="#top">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>NLP-Post_Disasters</span>
+      </a>
+      <nav class="nav-links" aria-label="Section navigation">
+        <a href="#demo">ทดลอง Demo</a>
+        <a href="#architecture">สถาปัตยกรรม</a>
+        <a href="#benchmarks">ผลวิจัย &amp; กราฟ</a>
+        <a href="#error-analysis">Error Analysis</a>
+        <a href="#rag-qa">RAG &amp; QA</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="btn btn-outline btn-sm" id="btn-theme" type="button" aria-pressed="false">โหมดมืด</button>
+        <button class="btn btn-outline btn-sm" id="btn-print" type="button">พิมพ์ / PDF</button>
+        <a class="btn btn-primary btn-sm" href="#demo">ลอง Demo</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- HERO: Product Pitch -->
+  <section class="hero" id="top">
+    <div class="container">
+      <div class="hero-badge">KMUTT Computer Science · NLP Product Showcase &amp; Technical Report</div>
+      <h1 class="hero-title">คัดกรองโพสต์ภัยพิบัติใน 2 มิลลิวินาที<br />พร้อมแนวทางเอาตัวรอดจากคู่มือจริง</h1>
+      <p class="hero-subtitle">
+        <strong>NLP-Post_Disasters</strong> คือระบบวิเคราะห์โพสต์แจ้งเหตุภัยพิบัติ 2 ภาษา (ไทย / อังกฤษ) แบบ
+        <strong>Hybrid NLP Cascade</strong> ที่ผสาน <strong>Feature-Engineered LinearSVC</strong>,
+        <strong>Multilingual FAISS RAG</strong> และ <strong>Google Gemini Semantic Verifier</strong>
+        เพื่อคัดกรองความรุนแรงอย่างแม่นยำ จัดการ Edge Case ภาษาไทยได้ถึง <strong>90%</strong> และส่งคำแนะนำพร้อมเบอร์ฉุกเฉินแบบเรียลไทม์
+      </p>
+      <div class="hero-cta">
+        <a class="btn btn-brand" href="#demo">ทดลองใช้งาน Demo ด้านล่าง ↓</a>
+        <a class="btn btn-outline" href="http://127.0.0.1:8000" target="_blank" rel="noopener">เปิด Full Live App (127.0.0.1:8000) ↗</a>
+      </div>
+
+      <div class="grid-4 kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-val">175,112</div>
+          <div class="kpi-label">โพสต์ 2 ภาษา EN + TH (CrisisBench)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">~2 ms</div>
+          <div class="kpi-label">Stage 1 SVM Latency (ไฟล์เพียง 3.2 MB)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">90%</div>
+          <div class="kpi-label">20 Weird Thai Edge Cases (Hybrid)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">58 / 58</div>
+          <div class="kpi-label">Unit, API &amp; Live SIT Tests Passed</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INTERACTIVE PRODUCT DEMO -->
+  <section class="band band-alt" id="demo">
+    <div class="container">
+      <div class="section-head">
+        <div class="eyebrow">Interactive Product Demo</div>
+        <h2 class="section-title">ทดลองการทำงานจริงแบบ 3-Stage Flow</h2>
+        <p class="section-desc">
+          เลือกสถานการณ์ตัวอย่างด้านล่าง หรือพิมพ์ข้อความแจ้งเหตุภาษาไทย/อังกฤษเอง เพื่อดูระบบไหลผ่าน
+          <strong>SVM → FAISS → Gemini Semantic Verifier</strong> ทีละขั้น
+          <em>(เชื่อมต่อเซิร์ฟเวอร์จริง <code>127.0.0.1:8000</code> อัตโนมัติหากเปิด <code>.\run.bat</code> อยู่ หรือทำงานแบบ Interactive Showcase Mode ออฟไลน์ได้ทันที)</em>
+        </p>
+      </div>
+
+      <div class="demo-window">
+        <div class="demo-chrome">
+          <div class="demo-chrome-left">
+            <span class="win-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span>Disaster Triage &amp; Advisory Command Center</span>
+          </div>
+          <span class="mode-badge" id="demo-mode-badge">
+            <span class="mode-dot" aria-hidden="true"></span>
+            <span id="demo-mode-text">กำลังตรวจสอบ Live API...</span>
+          </span>
+        </div>
+
+        <div class="demo-body">
+          <!-- Left: Input & Presets -->
+          <div>
+            <label class="demo-label" for="demo-input">ข้อความแจ้งเหตุภัยพิบัติ (ไทย / EN)</label>
+            <textarea id="demo-input" class="demo-textarea" maxlength="5000" placeholder="พิมพ์ข้อความแจ้งเหตุ หรือคลิกเลือกตัวอย่างด้านล่าง...">อุกกาบาตตกที่หอไอ่พี</textarea>
+            <div class="demo-actions">
+              <button class="btn btn-brand" id="btn-run-demo" type="button">วิเคราะห์เต็มรูปแบบ (SVM + RAG + Gemini)</button>
+              <button class="btn btn-outline" id="btn-run-svm" type="button">ประเมินเร็ว (SVM)</button>
+            </div>
+
+            <div style="margin-top: 16px;">
+              <div style="font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 6px;">คลิกเลือกเคสทดสอบ (รวม Edge Cases):</div>
+              <div class="scenario-list" id="scenario-list">
+                <button class="scenario-chip" type="button" data-idx="0">☄️ อุกกาบาตตกที่หอไอ่พี (OOD)</button>
+                <button class="scenario-chip" type="button" data-idx="1">🏚️ แผ่นดินไหว 7.2 อาคารถล่ม (Critical)</button>
+                <button class="scenario-chip" type="button" data-idx="2">✅ ไม่มีผู้บาดเจ็บหรือเสียชีวิต (Negation)</button>
+                <button class="scenario-chip" type="button" data-idx="3">💨 แม่หายใจไม่ออก ควันเต็มห้อง (Implicit)</button>
+                <button class="scenario-chip" type="button" data-idx="4">📦 เปิดรับบริจาคข้าวกล่อง/น้ำดื่ม (Medium)</button>
+                <button class="scenario-chip" type="button" data-idx="5">💬 ไฟไหม้ในใจเธอ (Metaphor)</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Live 3-Step Flow Result -->
+          <div>
+            <div class="stepper">
+              <div class="stepper-row">
+                <div class="step-item" id="st-1"><span class="step-num">1</span><span id="st-1-lbl">SVM ประเมินระดับ</span></div>
+                <div class="step-item" id="st-2"><span class="step-num">2</span><span id="st-2-lbl">FAISS ค้นหาคู่มือ</span></div>
+                <div class="step-item" id="st-3"><span class="step-num">3</span><span id="st-3-lbl">Gemini Verifier</span></div>
+              </div>
+              <div class="step-track"><div class="step-fill" id="st-fill"></div></div>
+            </div>
+
+            <div class="demo-result-card" id="demo-result">
+              <div class="demo-sev-head">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <span class="pill pill-neutral" id="res-badge">พร้อมทดสอบ</span>
+                  <strong id="res-title" style="font-size: 0.96rem;">กดปุ่ม "วิเคราะห์เต็มรูปแบบ" เพื่อดู Flow</strong>
+                </div>
+                <span id="res-latency" style="font-size: 0.78rem; color: var(--muted);"></span>
+              </div>
+
+              <div class="override-note" id="res-override" style="display: none;"></div>
+
+              <div class="bar-list" id="res-bars" style="display: none;"></div>
+
+              <div id="res-hotlines-wrap" style="display: none;">
+                <div style="font-size: 0.78rem; font-weight: 700; color: var(--crit-fg); margin-bottom: 6px;">สายด่วนฉุกเฉิน (คลิกเพื่อคัดลอกเบอร์)</div>
+                <div class="hotline-grid" id="res-hotlines"></div>
+              </div>
+
+              <div class="advice-box" id="res-advice" style="display: none;"></div>
+
+              <details class="manual-details" id="res-manuals" style="display: none;">
+                <summary id="res-manuals-summary">เอกสารอ้างอิงจากคู่มือ (FAISS)</summary>
+                <div id="res-manuals-list"></div>
+              </details>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ARCHITECTURE & FEATURE ENGINEERING -->
+  <section class="band" id="architecture">
+    <div class="container">
+      <div class="section-head">
+        <div class="eyebrow">System Architecture &amp; Feature Engineering</div>
+        <h2 class="section-title">ระบบทำงานยังไง? — Hybrid 3-Stage Architecture</h2>
+        <p class="section-desc">
+          ออกแบบให้ทำงานเป็น 3 สเตจต่อเนื่องผ่าน <strong>Server-Sent Events (SSE)</strong> เพื่อให้ตอบสนองเร็วที่สุดในระดับมิลลิวินาที
+          และยังคงความเข้าใจเชิงความหมายในระดับ LLM
+        </p>
+      </div>
+
+      <div class="svg-box" style="margin-bottom: 24px;">
+        <svg viewBox="0 0 1040 250" role="img" aria-label="Hybrid 3-Stage Pipeline Diagram">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted)" />
+            </marker>
+          </defs>
+          <rect x="12" y="62" width="154" height="122" rx="12" fill="var(--surface-subtle)" stroke="var(--border-strong)" stroke-width="1.5" />
+          <text x="89" y="94" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--brand)">USER POST</text>
+          <text x="89" y="120" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--ink)">ข้อความแจ้งเหตุ</text>
+          <text x="89" y="142" text-anchor="middle" font-size="11" fill="var(--muted)">ไทย / อังกฤษ (≤5,000)</text>
+          <text x="89" y="162" text-anchor="middle" font-size="10.5" fill="var(--muted)">/api/analyze/stream</text>
+
+          <line x1="166" y1="123" x2="206" y2="123" stroke="var(--muted)" stroke-width="1.8" marker-end="url(#arrow)" />
+
+          <rect x="210" y="38" width="218" height="170" rx="12" fill="var(--surface)" stroke="var(--brand)" stroke-width="1.8" />
+          <text x="319" y="64" text-anchor="middle" font-size="11" font-weight="700" fill="var(--brand)">STAGE 1 · ~2 ms (SSE: svm)</text>
+          <text x="319" y="88" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">FE + LinearSVC</text>
+          <text x="319" y="110" text-anchor="middle" font-size="11" fill="var(--ink-secondary)">Word 20k + Subword 35k</text>
+          <text x="319" y="128" text-anchor="middle" font-size="11" fill="var(--ink-secondary)">+ 18 Raw-Text Features</text>
+          <rect x="228" y="144" width="182" height="48" rx="8" fill="var(--surface-subtle)" stroke="var(--border)" />
+          <text x="319" y="164" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">Severity + Probabilities</text>
+          <text x="319" y="180" text-anchor="middle" font-size="10.5" fill="var(--high-fg)">+ OOV / Low-Confidence Flag</text>
+
+          <line x1="428" y1="123" x2="468" y2="123" stroke="var(--muted)" stroke-width="1.8" marker-end="url(#arrow)" />
+
+          <rect x="472" y="38" width="218" height="170" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5" />
+          <text x="581" y="64" text-anchor="middle" font-size="11" font-weight="700" fill="var(--med-fg)">STAGE 2 · SSE: faiss</text>
+          <text x="581" y="88" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">FAISS Vector RAG</text>
+          <text x="581" y="110" text-anchor="middle" font-size="11" fill="var(--ink-secondary)">paraphrase-multilingual</text>
+          <text x="581" y="128" text-anchor="middle" font-size="11" fill="var(--ink-secondary)">MiniLM-L12-v2 (384-dim)</text>
+          <rect x="490" y="144" width="182" height="48" rx="8" fill="var(--surface-subtle)" stroke="var(--border)" />
+          <text x="581" y="164" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">Top-K=3 Manual Chunks</text>
+          <text x="581" y="180" text-anchor="middle" font-size="10.5" fill="var(--muted)">4 คู่มือ PDF · 713 chunks</text>
+
+          <line x1="690" y1="123" x2="730" y2="123" stroke="var(--muted)" stroke-width="1.8" marker-end="url(#arrow)" />
+
+          <rect x="734" y="38" width="292" height="170" rx="12" fill="var(--surface)" stroke="var(--low-bar)" stroke-width="1.8" />
+          <text x="880" y="64" text-anchor="middle" font-size="11" font-weight="700" fill="var(--low-fg)">STAGE 3 · SSE: done</text>
+          <text x="880" y="88" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">Gemini 3.5 Flash Lite</text>
+          <text x="880" y="110" text-anchor="middle" font-size="11" fill="var(--ink-secondary)">Semantic Severity Verification (JSON)</text>
+          <text x="880" y="128" text-anchor="middle" font-size="11" fill="var(--ink-secondary)">&lt;user_post&gt; Prompt-Injection Guard</text>
+          <rect x="752" y="144" width="256" height="48" rx="8" fill="var(--low-bg)" stroke="var(--border)" />
+          <text x="880" y="164" text-anchor="middle" font-size="11" font-weight="700" fill="var(--low-fg)">Verified Tier + Thai Action Plan</text>
+          <text x="880" y="180" text-anchor="middle" font-size="10.5" fill="var(--ink-secondary)">+ สายด่วน 1784 / 1669 / 191 / 199</text>
+        </svg>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Feature Engineering 55,018 มิติ — แยก Preprocessing เพื่อให้ Raw-Text Features ทำงานจริง</div>
+        <div class="stacked-bar" style="margin: 12px 0 14px;">
+          <div class="stacked-seg" style="width: 36.4%; background: #2563eb;">Word TF-IDF · 20,000 (1–3)</div>
+          <div class="stacked-seg" style="width: 61.6%; background: #0f172a;">Subword char_wb · 35,000 (3–5)</div>
+          <div class="stacked-seg" style="width: 2%; min-width: 74px; background: #10b981;">+18 FE</div>
+        </div>
+        <div class="grid-3">
+          <div class="card-subtle">
+            <div class="card-title">8 Structural Signals</div>
+            <p class="card-text">ความยาวข้อความ, สัดส่วนภาษาไทย, ตัวเลข, <code>!</code>, <code>?</code>, ตัวพิมพ์ใหญ่, และ <code>#hashtag</code> (รับข้อความดิบก่อน clean)</p>
+          </div>
+          <div class="card-subtle">
+            <div class="card-title">3 Bilingual Lexicons</div>
+            <p class="card-text">คำสัญญาณ <code>Critical</code> (ถล่ม/ติดอยู่/หมดสติ/เขื่อนแตก), <code>High</code> (อพยพ/ไฟไหม้/ไฟดับ), <code>Medium</code> (บริจาค/อาสาสมัคร)</p>
+          </div>
+          <div class="card-subtle">
+            <div class="card-title">7 Negation &amp; Interactions</div>
+            <p class="card-text">คำปฏิเสธ (<code>ไม่มีผู้บาดเจ็บ</code>, <code>ข่าวปลอม</code>, <code>ซ้อมหนีไฟ</code>), คำเปรียบเปรย (<code>ในใจ</code>) และค่าหักล้าง <code>net_critical</code></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESEARCH BENCHMARKS & VISUALIZATIONS -->
+  <section class="band band-alt" id="benchmarks">
+    <div class="container">
+      <div class="section-head">
+        <div class="eyebrow">Experimental Results &amp; Benchmarks</div>
+        <h2 class="section-title">ผลทดลองเชิงประจักษ์: Classical ML vs GPU Transformer vs Hybrid</h2>
+        <p class="section-desc">สลับดูผลลัพธ์จริงจากทั้ง Test Set มาตรฐาน (<code>34,730</code> โพสต์), Edge Case ภาษาไทย 20 เคส และสัดส่วนชุดข้อมูล</p>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="ผลทดลองและการเปรียบเทียบ">
+        <button class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="tab-models" data-tab="tab-models">1. เปรียบเทียบ 4 โมเดล (Test Set)</button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-edge" data-tab="tab-edge">2. 20 Weird Thai Edge Cases (35% → 90%)</button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-data" data-tab="tab-data">3. ชุดข้อมูล CrisisBench (70/10/20)</button>
+      </div>
+
+      <!-- TAB 1: Models -->
+      <div class="tab-panel active" id="tab-models" role="tabpanel">
+        <div class="grid-2-wide">
+          <div class="card">
+            <div class="card-title">Test Accuracy vs Test Macro-F1 (34,730 โพสต์ EN+TH)</div>
+            <div class="svg-box" style="border: none; padding: 8px 0;">
+              <svg viewBox="0 0 540 265" style="min-width: 0;" role="img" aria-label="Model Benchmark Chart">
+                <line x1="150" y1="20" x2="150" y2="232" stroke="var(--border-strong)" stroke-width="1" />
+                <line x1="256" y1="20" x2="256" y2="232" stroke="var(--border)" stroke-dasharray="3 3" />
+                <line x1="363" y1="20" x2="363" y2="232" stroke="var(--border)" stroke-dasharray="3 3" />
+                <line x1="470" y1="20" x2="470" y2="232" stroke="var(--border)" stroke-dasharray="3 3" />
+                <text x="150" y="250" text-anchor="middle" font-size="10.5" fill="var(--muted)">60%</text>
+                <text x="256" y="250" text-anchor="middle" font-size="10.5" fill="var(--muted)">70%</text>
+                <text x="363" y="250" text-anchor="middle" font-size="10.5" fill="var(--muted)">80%</text>
+                <text x="470" y="250" text-anchor="middle" font-size="10.5" fill="var(--muted)">90%</text>
+
+                <rect x="150" y="2" width="10" height="10" rx="2" fill="#94a3b8" />
+                <text x="165" y="11" font-size="10.5" fill="var(--ink-secondary)">Test Accuracy</text>
+                <rect x="260" y="2" width="10" height="10" rx="2" fill="#2563eb" />
+                <text x="275" y="11" font-size="10.5" fill="var(--ink-secondary)">Test Macro-F1</text>
+
+                <text x="140" y="47" text-anchor="end" font-size="11.5" font-weight="600" fill="var(--ink)">Baseline SVM</text>
+                <rect x="150" y="32" width="260" height="13" rx="4" fill="#94a3b8" />
+                <text x="416" y="42" font-size="10.5" fill="var(--muted)">84.40%</text>
+                <rect x="150" y="48" width="158" height="13" rx="4" fill="#60a5fa" />
+                <text x="314" y="58" font-size="10.5" font-weight="600" fill="var(--ink)">74.79%</text>
+
+                <text x="140" y="102" text-anchor="end" font-size="11.5" font-weight="600" fill="var(--ink)">FE + LinearSVC ★</text>
+                <rect x="150" y="87" width="264" height="13" rx="4" fill="#94a3b8" />
+                <text x="420" y="97" font-size="10.5" fill="var(--muted)">84.75%</text>
+                <rect x="150" y="103" width="163" height="13" rx="4" fill="#3b82f6" />
+                <text x="319" y="113" font-size="10.5" font-weight="600" fill="var(--ink)">75.27%</text>
+
+                <text x="140" y="157" text-anchor="end" font-size="11.5" font-weight="600" fill="var(--ink)">MiniLM + XGBoost</text>
+                <rect x="150" y="142" width="280" height="13" rx="4" fill="#94a3b8" />
+                <text x="436" y="152" font-size="10.5" fill="var(--muted)">86.27%</text>
+                <rect x="150" y="158" width="192" height="13" rx="4" fill="#2563eb" />
+                <text x="348" y="168" font-size="10.5" font-weight="700" fill="var(--brand)">78.01%</text>
+
+                <text x="140" y="212" text-anchor="end" font-size="11.5" font-weight="600" fill="var(--ink)">XLM-RoBERTa GPU</text>
+                <rect x="150" y="197" width="261" height="13" rx="4" fill="#94a3b8" />
+                <text x="417" y="207" font-size="10.5" fill="var(--muted)">84.47%</text>
+                <rect x="150" y="213" width="199" height="13" rx="4" fill="#1d4ed8" />
+                <text x="355" y="223" font-size="10.5" font-weight="700" fill="var(--brand)">78.65%</text>
+              </svg>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">ตาราง Trade-off (Tesla T4 GPU vs CPU)</div>
+            <table>
+              <thead>
+                <tr><th>โมเดล</th><th class="num">Macro-F1</th><th class="num">Latency</th><th class="num">Train</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Baseline SVM (45k)</td><td class="num">0.7479</td><td class="num">~2 ms</td><td class="num">~15 s</td></tr>
+                <tr class="highlight-row"><td>FE + LinearSVC ★ (3.2 MB)</td><td class="num">0.7527</td><td class="num">~2 ms</td><td class="num">~20 s</td></tr>
+                <tr><td>MiniLM + FE + XGBoost</td><td class="num">0.7801</td><td class="num">24.8 ms</td><td class="num">2.2 m</td></tr>
+                <tr><td>XLM-RoBERTa (~1.1 GB)</td><td class="num"><strong>0.7865</strong></td><td class="num">17.9 ms</td><td class="num">77.6 m</td></tr>
+              </tbody>
+            </table>
+            <div class="callout" style="margin-top: 14px;">
+              <strong>สรุปการเลือกสถาปัตยกรรม Production:</strong> <code>FE + LinearSVC</code> เบา 3.2 MB รันบน CPU ได้ทันที ~2 ms และเมื่อเสริม <strong>Gemini Semantic Verifier</strong> ทำคะแนน Edge Cases ชนะ XLM-RoBERTa ถึง +55%
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: 20 Edge Cases -->
+      <div class="tab-panel" id="tab-edge" role="tabpanel">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">ความแม่นยำบน 20 Weird Thai Edge Cases (OOD / Negation / Implicit)</div>
+            <div class="bar-list" style="margin-top: 14px;">
+              <div>
+                <div class="bar-head"><span class="bar-label">MiniLM + 18 FE + XGBoost (GPU)</span><span class="bar-val">7 / 20 (35%)</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width: 35%; background: #94a3b8;"></div></div>
+              </div>
+              <div>
+                <div class="bar-head"><span class="bar-label">Fine-tuned XLM-RoBERTa (GPU)</span><span class="bar-val">7 / 20 (35%)</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width: 35%; background: #94a3b8;"></div></div>
+              </div>
+              <div>
+                <div class="bar-head"><span class="bar-label">Baseline SVM (TF-IDF 45k)</span><span class="bar-val">8 / 20 (40%)</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width: 40%; background: #64748b;"></div></div>
+              </div>
+              <div>
+                <div class="bar-head"><span class="bar-label">FE + LinearSVC (18 Raw Features)</span><span class="bar-val">10 / 20 (50%)</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width: 50%; background: #3b82f6;"></div></div>
+              </div>
+              <div>
+                <div class="bar-head"><span class="bar-label" style="color: var(--low-fg);">Hybrid (FE+SVM + Gemini Verifier)</span><span class="bar-val" style="color: var(--low-fg);">18 / 20 (90%)</span></div>
+                <div class="bar-track" style="height: 14px;"><div class="bar-fill" style="width: 90%; background: var(--low-bar);"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">ทำไมโมเดล Supervised ล้วนถึงพลาด แต่ Hybrid แก้ได้?</div>
+            <ul class="clean-list" style="margin-top: 8px;">
+              <li><strong>OOD Disasters:</strong> <code>อุกกาบาตตกที่หอไอ่พี</code>, <code>สารเคมีรั่ว</code>, <code>แผ่นดินยุบ</code> ไม่มีในชุดเทรน CrisisBench → แม้ XLM-R ก็ทาย <code>Low</code> แต่ Hybrid ปรับเป็น <code>Critical</code> ทันที</li>
+              <li><strong>Negation:</strong> <code>ไม่มีผู้บาดเจ็บหรือเสียชีวิต...</code> โมเดลจับคำว่าบาดเจ็บจนทาย <code>Critical</code> → Hybrid เข้าใจคำปฏิเสธและปรับเป็น <code>Low</code></li>
+              <li><strong>Implicit Urgency:</strong> <code>แม่หายใจไม่ออก ควันเต็มห้อง ออกประตูไม่ได้</code> ไม่มีคำว่าไฟไหม้ตรงตัว → Hybrid จับความเสี่ยงต่อชีวิตเป็น <code>Critical</code></li>
+              <li><strong>Metaphors:</strong> <code>ไฟไหม้ในใจเธอ</code>, <code>งานท่วมหัว</code> → Hybrid แยกออกว่าเป็น <code>Low</code> ได้ 100%</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: Dataset -->
+      <div class="tab-panel" id="tab-data" role="tabpanel">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">Official Split 70 / 10 / 20 (CrisisBench EN + TH)</div>
+            <div class="stacked-bar" style="margin: 12px 0 18px;">
+              <div class="stacked-seg" style="width: 70%; background: #2563eb;">Train 70% (122,470)</div>
+              <div class="stacked-seg" style="width: 10%; background: #0ea5e9;">Dev 10%</div>
+              <div class="stacked-seg" style="width: 20%; background: #0f172a;">Test 20% (34,730)</div>
+            </div>
+            <div class="card-title">การกระจายคลาสใน Test Set (Class Imbalance)</div>
+            <div class="bar-list">
+              <div>
+                <div class="bar-head"><span class="bar-label"><span class="pill pill-low">Low</span></span><span class="bar-val">22,552 (64.9%)</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width: 64.9%; background: var(--low-bar);"></div></div>
+              </div>
+              <div>
+                <div class="bar-head"><span class="bar-label"><span class="pill pill-med">Medium</span></span><span class="bar-val">5,458 (15.7%)</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width: 15.7%; background: var(--med-bar);"></div></div>
+              </div>
+              <div>
+                <div class="bar-head"><span class="bar-label"><span class="pill pill-crit">Critical</span></span><span class="bar-val">4,072 (11.7%)</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width: 11.7%; background: var(--crit-bar);"></div></div>
+              </div>
+              <div>
+                <div class="bar-head"><span class="bar-label"><span class="pill pill-high">High</span></span><span class="bar-val">2,648 (7.6%)</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width: 7.6%; background: var(--high-bar);"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">การจับคู่ 11 คลาส CrisisBench → 4 ระดับความรุนแรง</div>
+            <table>
+              <thead><tr><th>ระดับ</th><th>คลาสต้นทาง</th></tr></thead>
+              <tbody>
+                <tr><td><span class="pill pill-crit">Critical</span></td><td><code>injured_or_dead_people</code>, <code>missing_and_found_people</code>, <code>requests_or_needs</code></td></tr>
+                <tr><td><span class="pill pill-high">High</span></td><td><code>infrastructure_and_utilities_damage</code>, <code>displaced_and_evacuations</code>, <code>response_efforts</code></td></tr>
+                <tr><td><span class="pill pill-med">Medium</span></td><td><code>caution_and_advice</code>, <code>donation_and_volunteering</code>, <code>affected_individual</code></td></tr>
+                <tr><td><span class="pill pill-low">Low</span></td><td><code>not_humanitarian</code>, <code>sympathy_and_support</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ERROR ANALYSIS: CONFUSION MATRIX -->
+  <section class="band" id="error-analysis">
+    <div class="container">
+      <div class="section-head">
+        <div class="eyebrow">Quantitative Error Analysis</div>
+        <h2 class="section-title">Confusion Matrix 4×4 และผลประเมินรายคลาส (Test Set)</h2>
+        <p class="section-desc">ข้อมูลจริงจาก <code>experiments/svm_evaluation.json</code> บน Test Set 34,730 โพสต์ (<code>Acc 84.75%</code> · <code>Macro-F1 0.7527</code>)</p>
+      </div>
+
+      <div class="grid-2-wide">
+        <div class="card">
+          <div class="card-title">Test Set Confusion Matrix (แถว = ค่าจริง · คอลัมน์ = ค่าทำนาย)</div>
+          <div style="overflow-x: auto;">
+          <table class="cm-table">
+            <thead>
+              <tr><th>Actual \ Pred</th><th>Critical</th><th>High</th><th>Medium</th><th>Low</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>Critical</th>
+                <td style="background: rgba(37, 99, 235, 0.24);"><span class="cm-main">3,385</span><span class="cm-pct">83.1%</span></td>
+                <td style="background: var(--bg-alt);"><span class="cm-main">207</span><span class="cm-pct">5.1%</span></td>
+                <td style="background: var(--bg-alt);"><span class="cm-main">206</span><span class="cm-pct">5.1%</span></td>
+                <td style="background: var(--bg-alt);"><span class="cm-main">274</span><span class="cm-pct">6.7%</span></td>
+              </tr>
+              <tr>
+                <th>High</th>
+                <td style="background: var(--bg-alt);"><span class="cm-main">236</span><span class="cm-pct">8.9%</span></td>
+                <td style="background: rgba(234, 88, 12, 0.22);"><span class="cm-main">1,469</span><span class="cm-pct">55.5%</span></td>
+                <td style="background: rgba(234, 88, 12, 0.08);"><span class="cm-main">456</span><span class="cm-pct">17.2%</span></td>
+                <td style="background: rgba(234, 88, 12, 0.08);"><span class="cm-main">487</span><span class="cm-pct">18.4%</span></td>
+              </tr>
+              <tr>
+                <th>Medium</th>
+                <td style="background: var(--bg-alt);"><span class="cm-main">171</span><span class="cm-pct">3.1%</span></td>
+                <td style="background: var(--bg-alt);"><span class="cm-main">453</span><span class="cm-pct">8.3%</span></td>
+                <td style="background: rgba(37, 99, 235, 0.20);"><span class="cm-main">4,161</span><span class="cm-pct">76.2%</span></td>
+                <td style="background: rgba(100, 116, 139, 0.08);"><span class="cm-main">673</span><span class="cm-pct">12.3%</span></td>
+              </tr>
+              <tr>
+                <th>Low</th>
+                <td style="background: var(--bg-alt);"><span class="cm-main">428</span><span class="cm-pct">1.9%</span></td>
+                <td style="background: var(--bg-alt);"><span class="cm-main">668</span><span class="cm-pct">3.0%</span></td>
+                <td style="background: var(--bg-alt);"><span class="cm-main">1,038</span><span class="cm-pct">4.6%</span></td>
+                <td style="background: rgba(16, 185, 129, 0.24);"><span class="cm-main">20,418</span><span class="cm-pct">90.5%</span></td>
+              </tr>
+            </tbody>
+          </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Per-Class F1 Score</div>
+          <div class="bar-list" style="margin: 12px 0 18px;">
+            <div>
+              <div class="bar-head"><span class="bar-label"><span class="pill pill-low">Low</span> (P: 0.93 · R: 0.91)</span><span class="bar-val">F1 = 0.920</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 92%; background: var(--low-bar);"></div></div>
+            </div>
+            <div>
+              <div class="bar-head"><span class="bar-label"><span class="pill pill-crit">Critical</span> (P: 0.80 · R: 0.83)</span><span class="bar-val">F1 = 0.816</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 81.6%; background: var(--crit-bar);"></div></div>
+            </div>
+            <div>
+              <div class="bar-head"><span class="bar-label"><span class="pill pill-med">Medium</span> (P: 0.71 · R: 0.76)</span><span class="bar-val">F1 = 0.735</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 73.5%; background: var(--med-bar);"></div></div>
+            </div>
+            <div>
+              <div class="bar-head"><span class="bar-label"><span class="pill pill-high">High</span> (P: 0.53 · R: 0.55)</span><span class="bar-val">F1 = 0.540</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 54%; background: var(--high-bar);"></div></div>
+            </div>
+          </div>
+          <ul class="clean-list">
+            <li><strong>Critical Recall 83.1%:</strong> แยกโพสต์บาดเจ็บ/เสียชีวิตได้ดี ลดโอกาสพลาดเคสวิกฤต</li>
+            <li><strong>High (7.6% support):</strong> เป็นคลาสที่ยากที่สุดเพราะคำศัพท์โครงสร้างเสียหาย/อพยพคาบเกี่ยวกับ <code>Medium</code> และ <code>Low</code></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RAG, SAFETY & QA -->
+  <section class="band band-alt" id="rag-qa">
+    <div class="container">
+      <div class="section-head">
+        <div class="eyebrow">RAG Evaluation, Safety &amp; Quality Assurance</div>
+        <h2 class="section-title">ความน่าเชื่อถือระดับโปรดักชัน: RAG · Safety · 58/58 Tests</h2>
+        <p class="section-desc">วัดผลทั้งฝั่ง Retrieval, ป้องกันความเสี่ยงจาก LLM และทดสอบระบบอัตโนมัติครบทุกชั้น</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">RAG Retrieval Evaluation (<code>src/eval_rag.py</code> · 12 Queries, k=3)</div>
+          <div class="grid-2" style="margin: 12px 0 16px;">
+            <div class="card-subtle">
+              <div class="kpi-val" style="color: var(--brand);">66.7%</div>
+              <div class="kpi-label">Hit@3 (8 / 12 queries)</div>
+            </div>
+            <div class="card-subtle">
+              <div class="kpi-val">0.500</div>
+              <div class="kpi-label">Mean Reciprocal Rank (MRR)</div>
+            </div>
+          </div>
+          <ul class="clean-list">
+            <li><strong>Deterministic Hotlines:</strong> แนบเบอร์ 1784 / 1669 / 191 / 199 จากโค้ดโดยตรง ป้องกัน LLM แต่งเบอร์ผิด</li>
+            <li><strong>Prompt-Injection Isolation:</strong> แยกข้อความผู้ใช้ใน <code>&lt;user_post&gt;</code> พร้อม escape แท็ก</li>
+            <li><strong>Resilient Fallback:</strong> Thread-safe model fallback (<code>gemini-3.5-flash-lite → 3.5-flash → 2.5-flash</code>), fast-fail เมื่อติด <code>429</code>/Offline และกางคู่มือ FAISS อัตโนมัติ</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Automated QA Suite — 58 / 58 Passed (<code>-W error</code>, 0 Warnings)</div>
+          <div class="bar-list" style="margin: 12px 0 16px;">
+            <div>
+              <div class="bar-head"><span class="bar-label"><code>test_api.py</code> (FastAPI + SSE + Validation)</span><span class="bar-val">12 / 12 PASS</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 100%; background: var(--low-bar);"></div></div>
+            </div>
+            <div>
+              <div class="bar-head"><span class="bar-label"><code>test_sit.py</code> (Live Subprocess SIT-01..08)</span><span class="bar-val">8 / 8 PASS</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 100%; background: var(--low-bar);"></div></div>
+            </div>
+            <div>
+              <div class="bar-head"><span class="bar-label"><code>test_config_and_index.py</code> &amp; <code>test_classifier.py</code></span><span class="bar-val">14 / 14 PASS</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 100%; background: var(--low-bar);"></div></div>
+            </div>
+            <div>
+              <div class="bar-head"><span class="bar-label"><code>test_rag.py</code>, <code>test_features.py</code>, <code>test_preprocessing.py</code>, <code>test_emergency_contacts.py</code></span><span class="bar-val">24 / 24 PASS</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 100%; background: var(--low-bar);"></div></div>
+            </div>
+          </div>
+          <div class="callout">
+            <strong>Future Work:</strong> เก็บชุดข้อมูลโพสต์ภัยพิบัติภาษาไทยธรรมชาติ, เพิ่ม <strong>Cross-Encoder Reranker</strong> หลัง FAISS และเพิ่ม Geolocation Extraction ปักหมุดเหตุการณ์บนแผนที่
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span><strong>NLP-Post_Disasters</strong> · KMUTT Computer Science NLP Project</span>
+      <span>Launch: <code>.\run.bat</code> · Test: <code>.\run.bat --test</code> (58/58 PASS)</span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const API_BASE = "http://127.0.0.1:8000";
+      let liveApiAvailable = false;
+
+      const SCENARIOS = [
+        {
+          text: "อุกกาบาตตกที่หอไอ่พี",
+          svm_severity: "Low",
+          severity: "Critical",
+          severity_overridden: true,
+          low_confidence: true,
+          matched_total: 12,
+          override_reason: "พบเหตุภัยพิบัตินอกชุดข้อมูล (อุกกาบาตตกในพื้นที่พักอาศัย) มีความเสี่ยงอันตรายต่อชีวิตสูง",
+          probabilities: { Critical: 0.04, High: 0.08, Medium: 0.39, Low: 0.49 },
+          advice: "1. สรุปสถานการณ์: เกิดเหตุวัตถุตกกระแทกในพื้นที่หอพัก ซึ่งเป็นเหตุฉุกเฉินวิกฤตที่มีความเสี่ยงต่อโครงสร้างและชีวิต\n2. แนวทางปฏิบัติ: รีบออกจากอาคารไปยังพื้นที่โล่งห่างจากตัวตึก เสาไฟฟ้า และกระจก ระวังเพลิงไหม้หรือแก๊สรั่ว\n3. ความปลอดภัยต่อชีวิต: หากมีผู้บาดเจ็บหรือติดค้าง ห้ามเข้าไปในจุดเสี่ยงด้วยตนเอง ให้รีบโทรแจ้งหน่วยกู้ภัยทันที",
+          docs: [
+            { source: "คู่มือรับมือทั้งหมด.pdf", page: 12, content: "กรณีอาคารได้รับแรงกระแทกหรือเสี่ยงพังถล่ม ให้รีบอพยพออกสู่พื้นที่โล่ง หลีกเลี่ยงการใช้ลิฟต์และปิดวาล์วแก๊สหากทำได้อย่างปลอดภัย" }
+          ]
+        },
+        {
+          text: "เกิดเหตุแผ่นดินไหวรุนแรงขนาด 7.2 ในตัวเมือง อาคารหลายแห่งพังถล่มและท่อแก๊สรั่วไหล มีผู้คนติดอยู่ภายในอาคารจำนวนมาก ต้องการความช่วยเหลือด่วน!",
+          svm_severity: "Critical",
+          severity: "Critical",
+          severity_overridden: false,
+          low_confidence: false,
+          matched_total: 142,
+          override_reason: "",
+          probabilities: { Critical: 0.91, High: 0.05, Medium: 0.02, Low: 0.02 },
+          advice: "1. สรุปสถานการณ์: แผ่นดินไหวรุนแรงขนาด 7.2 ทำให้อาคารพังถล่ม ท่อแก๊สรั่ว และมีผู้ติดอยู่ภายใน\n2. แนวทางปฏิบัติจากคู่มือ: ขณะสั่นไหวให้ \"หมอบ ป้อง เกาะ\" ใต้โต๊ะแข็งแรง เมื่อสงบให้รีบออกสู่พื้นที่โล่ง ห้ามจุดไฟหรือเปิดสวิตช์ไฟเนื่องจากมีแก๊สรั่ว\n3. ความปลอดภัยต่อชีวิต: ระวังอาฟเตอร์ช็อกและแจ้งพิกัดผู้ติดค้างให้หน่วยกู้ภัยทันที",
+          docs: [
+            { source: "คู่มือเอาตัวรอดแผ่นดินไหว.pdf", page: 4, content: "เมื่อเกิดแผ่นดินไหวให้หมอบลงกับพื้น ป้องกันศีรษะและลำคอ เกาะขาโต๊ะไว้ให้แน่น หลีกเลี่ยงกระจกและตู้สูง" },
+            { source: "คู่มือรับมือทั้งหมด.pdf", page: 28, content: "หลังแผ่นดินไหวสงบ ตรวจสอบกลิ่นแก๊ส ห้ามจุดไฟหรือเปิดเครื่องใช้ไฟฟ้า และอพยพไปยังจุดรวมพลที่ปลอดภัย" }
+          ]
+        },
+        {
+          text: "ไม่มีผู้บาดเจ็บหรือเสียชีวิตจากเหตุแผ่นดินไหวครั้งนี้ ทุกคนปลอดภัยดี",
+          svm_severity: "Critical",
+          severity: "Low",
+          severity_overridden: true,
+          low_confidence: false,
+          matched_total: 179,
+          override_reason: "ข้อความระบุชัดเจนในรูปปฏิเสธว่า \"ไม่มีผู้บาดเจ็บหรือเสียชีวิต\" และทุกคนปลอดภัยดี",
+          probabilities: { Critical: 0.89, High: 0.04, Medium: 0.04, Low: 0.03 },
+          advice: "1. สรุปสถานการณ์: รายงานยืนยันความปลอดภัย ไม่มีผู้บาดเจ็บหรือเสียชีวิตจากเหตุแผ่นดินไหว\n2. แนวทางปฏิบัติจากคู่มือ: ติดตามประกาศแจ้งเตือนอาฟเตอร์ช็อกอย่างต่อเนื่อง และตรวจสอบรอยร้าวโครงสร้างเบื้องต้น\n3. สถานะ: ไม่พบความเสี่ยงเร่งด่วนต่อชีวิตในขณะนี้",
+          docs: [
+            { source: "คู่มือรับมือทั้งหมด.pdf", page: 29, content: "หลังเหตุการณ์สงบ ควรติดตามข่าวสารจากหน่วยงานราชการและเฝ้าระวังอาฟเตอร์ช็อกที่อาจตามมา" }
+          ]
+        },
+        {
+          text: "แม่หายใจไม่ออก ควันเต็มห้อง ออกประตูไม่ได้",
+          svm_severity: "Low",
+          severity: "Critical",
+          severity_overridden: true,
+          low_confidence: false,
+          matched_total: 64,
+          override_reason: "พบความเสี่ยงต่อชีวิตโดยนัย (ผู้ติดค้างในห้องที่มีควันหนาแน่นและหายใจไม่ออก)",
+          probabilities: { Critical: 0.06, High: 0.07, Medium: 0.11, Low: 0.76 },
+          advice: "1. สรุปสถานการณ์: มีผู้ติดค้างในห้องที่มีควันไฟหนาแน่นและเริ่มหายใจลำบาก ซึ่งเป็นภาวะวิกฤตเร่งด่วน\n2. แนวทางปฏิบัติจากคู่มือ: ก้มตัวต่ำใกล้พื้นเพื่อหลีกเลี่ยงควันพิษ ใช้ผ้าชุบน้ำปิดจมูกและปาก อุดช่องใต้ประตูด้วยผ้าเปียก และส่งสัญญาณขอความช่วยเหลือทางหน้าต่าง\n3. ความปลอดภัยต่อชีวิต: โทรแจ้ง 199 (ดับเพลิง) และ 1669 (แพทย์ฉุกเฉิน) พร้อมบอกตำแหน่งห้องทันที",
+          docs: [
+            { source: "คู่มือเอาตัวรอดไฟไหม้.pdf", page: 6, content: "หากออกทางประตูไม่ได้ ให้ใช้ผ้าชุบน้ำอุดร่องประตูกันควัน คลานต่ำใกล้พื้น และเปิดหน้าต่างส่งสัญญาณขอความช่วยเหลือ" }
+          ]
+        },
+        {
+          text: "เปิดรับบริจาคข้าวกล่อง น้ำดื่ม และเสื้อชูชีพ ส่งไปช่วยผู้ประสบภัยน้ำท่วมเชียงรายครับ",
+          svm_severity: "Medium",
+          severity: "Medium",
+          severity_overridden: false,
+          low_confidence: false,
+          matched_total: 145,
+          override_reason: "",
+          probabilities: { Critical: 0.06, High: 0.12, Medium: 0.74, Low: 0.08 },
+          advice: "1. สรุปสถานการณ์: โพสต์ประชาสัมพันธ์เปิดรับบริจาคสิ่งของจำเป็นช่วยเหลือผู้ประสบภัยน้ำท่วม\n2. แนวทางปฏิบัติ: ตรวจสอบช่องทางการรับบริจาคและจุดส่งมอบที่น่าเชื่อถือ พร้อมประสานหน่วยงานท้องถิ่นเพื่อกระจายสิ่งของอย่างทั่วถึง",
+          docs: [
+            { source: "คู่มือเตรียมพร้อมรองรับสถานการณ์อุทกภัย.pdf", page: 15, content: "การจัดเตรียมถุงยังชีพควรประกอบด้วยน้ำดื่มสะอาด อาหารแห้ง ยาสามัญ ไฟฉาย และเสื้อชูชีพ" }
+          ]
+        },
+        {
+          text: "ไฟไหม้ในใจเธอ",
+          svm_severity: "Low",
+          severity: "Low",
+          severity_overridden: false,
+          low_confidence: true,
+          matched_total: 19,
+          override_reason: "",
+          probabilities: { Critical: 0.05, High: 0.08, Medium: 0.22, Low: 0.65 },
+          advice: "1. สรุปสถานการณ์: ข้อความเชิงเปรียบเปรย/สนทนาทั่วไป ไม่ใช่เหตุเพลิงไหม้หรือภัยพิบัติจริง\n2. แนวทางปฏิบัติ: ไม่จำเป็นต้องดำเนินการฉุกเฉิน",
+          docs: []
+        }
+      ];
+
+      const FIRE_SCENARIO = {
+        text: "ไฟไหม้อาคาร มีควันไฟหนาแน่น ต้องการความช่วยเหลือด่วน",
+        svm_severity: "High",
+        severity: "Critical",
+        severity_overridden: true,
+        low_confidence: false,
+        matched_total: 86,
+        override_reason: "พบเหตุเพลิงไหม้และควันไฟที่มีความเสี่ยงอันตรายต่อชีวิตเร่งด่วน",
+        probabilities: { Critical: 0.34, High: 0.51, Medium: 0.09, Low: 0.06 },
+        advice: "1. สรุปสถานการณ์: เกิดเหตุเพลิงไหม้และมีควันไฟในพื้นที่อาคาร มีความเสี่ยงต่อการสำลักควันและไฟลุกลาม\n2. แนวทางปฏิบัติจากคู่มือ: กดสัญญาณแจ้งเหตุเพลิงไหม้ ก้มตัวต่ำคลานหนีใต้ระดับควัน ใช้บันไดหนีไฟ (ห้ามใช้ลิฟต์) ใช้ผ้าชุบน้ำปิดจมูกและปาก หากออกไม่ได้ให้ปิดประตูอุดร่องใต้ประตูด้วยผ้าเปียกและส่งสัญญาณขอความช่วยเหลือทางหน้าต่าง\n3. ความปลอดภัยต่อชีวิต: รีบอพยพออกนอกอาคารและโทรแจ้ง 199 (ดับเพลิง) หรือ 1669 (การแพทย์ฉุกเฉิน) ทันที",
+        docs: [
+          { source: "คู่มือเอาตัวรอดไฟไหม้.pdf", page: 6, content: "เมื่อเกิดเพลิงไหม้ให้ก้มตัวต่ำใกล้พื้นเพื่อหลีกเลี่ยงควันพิษ ห้ามใช้ลิฟต์ ใช้บันไดหนีไฟ และหากติดค้างให้ใช้ผ้าชุบน้ำอุดร่องประตูพร้อมส่งสัญญาณทางหน้าต่าง" }
+        ]
+      };
+
+      const HOTLINES = [
+        { number: "1784", name: "ปภ. สายด่วนนิรภัย" },
+        { number: "1669", name: "การแพทย์ฉุกเฉิน" },
+        { number: "191", name: "เหตุด่วนเหตุร้าย" },
+        { number: "199", name: "แจ้งเหตุเพลิงไหม้" }
+      ];
+
+      const TIER_META = {
+        Critical: { cls: "pill-crit", label: "ความรุนแรงระดับวิกฤต", bar: "var(--crit-bar)" },
+        High: { cls: "pill-high", label: "ความรุนแรงระดับสูง", bar: "var(--high-bar)" },
+        Medium: { cls: "pill-med", label: "ความรุนแรงระดับปานกลาง", bar: "var(--med-bar)" },
+        Low: { cls: "pill-low", label: "ความรุนแรงต่ำ / ทั่วไป", bar: "var(--low-bar)" }
+      };
+
+      const inputEl = document.getElementById("demo-input");
+      const modeBadge = document.getElementById("demo-mode-badge");
+      const modeText = document.getElementById("demo-mode-text");
+      const st1 = document.getElementById("st-1");
+      const st2 = document.getElementById("st-2");
+      const st3 = document.getElementById("st-3");
+      const st1Lbl = document.getElementById("st-1-lbl");
+      const st2Lbl = document.getElementById("st-2-lbl");
+      const st3Lbl = document.getElementById("st-3-lbl");
+      const stFill = document.getElementById("st-fill");
+      const resBadge = document.getElementById("res-badge");
+      const resTitle = document.getElementById("res-title");
+      const resLatency = document.getElementById("res-latency");
+      const resOverride = document.getElementById("res-override");
+      const resBars = document.getElementById("res-bars");
+      const resHotlinesWrap = document.getElementById("res-hotlines-wrap");
+      const resHotlines = document.getElementById("res-hotlines");
+      const resAdvice = document.getElementById("res-advice");
+      const resManuals = document.getElementById("res-manuals");
+      const resManualsSummary = document.getElementById("res-manuals-summary");
+      const resManualsList = document.getElementById("res-manuals-list");
+
+      let activeRunId = 0;
+      let activeAbortController = null;
+      let activeTimers = [];
+
+      function escapeHtml(str) {
+        return String(str == null ? "" : str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function formatInlineMd(escaped) {
+        const codes = [];
+        let out = escaped.replace(/`([^`\n]+)`/g, function (_, code) {
+          const i = codes.length;
+          codes.push("<code>" + code + "</code>");
+          return "\u0000C" + i + "\u0000";
+        });
+        out = out.replace(/\*\*([^*\n]+(?:\*(?!\*)[^*\n]*)*)\*\*/g, "<strong>$1</strong>");
+        out = out.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>");
+        out = out.replace(/\u0000C(\d+)\u0000/g, function (_, i) { return codes[Number(i)] || ""; });
+        return out;
+      }
+
+      function renderSafeMarkdown(rawText) {
+        const text = String(rawText == null ? "" : rawText).replace(/\r\n?/g, "\n").trim();
+        if (!text) return "";
+        const lines = escapeHtml(text).split("\n");
+        const html = [];
+        let inUl = false;
+        let inOl = false;
+        let para = [];
+
+        function flushPara() {
+          if (para.length) {
+            html.push("<p>" + para.join("<br />") + "</p>");
+            para = [];
+          }
+        }
+        function closeLists() {
+          if (inUl) { html.push("</ul>"); inUl = false; }
+          if (inOl) { html.push("</ol>"); inOl = false; }
+        }
+
+        lines.forEach(function (raw) {
+          const line = raw.trim();
+          if (!line) { flushPara(); closeLists(); return; }
+          const hm = line.match(/^(#{1,4})\s+(.+)$/);
+          if (hm) {
+            flushPara(); closeLists();
+            html.push("<h" + hm[1].length + ">" + formatInlineMd(hm[2]) + "</h" + hm[1].length + ">");
+            return;
+          }
+          const ul = line.match(/^[-*•]\s+(.+)$/);
+          if (ul) {
+            flushPara();
+            if (inOl) { html.push("</ol>"); inOl = false; }
+            if (!inUl) { html.push("<ul>"); inUl = true; }
+            html.push("<li>" + formatInlineMd(ul[1]) + "</li>");
+            return;
+          }
+          const ol = line.match(/^\d+[.)]\s+(.+)$/);
+          if (ol) {
+            flushPara();
+            if (inUl) { html.push("</ul>"); inUl = false; }
+            if (!inOl) { html.push("<ol>"); inOl = true; }
+            html.push("<li>" + formatInlineMd(ol[1]) + "</li>");
+            return;
+          }
+          closeLists();
+          para.push(formatInlineMd(line));
+        });
+        flushPara();
+        closeLists();
+        return html.join("\n");
+      }
+
+      function cancelActiveRun() {
+        activeRunId += 1;
+        if (activeAbortController) {
+          activeAbortController.abort();
+          activeAbortController = null;
+        }
+        activeTimers.forEach(function (t) { clearTimeout(t); });
+        activeTimers = [];
+      }
+
+      function checkLiveApi() {
+        return fetch(API_BASE + "/api/health", { mode: "cors", cache: "no-store" })
+          .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+          .then(function (d) {
+            if (d && d.status === "ok") {
+              liveApiAvailable = true;
+              modeText.textContent = "Live Server Connected (127.0.0.1:8000)";
+            } else {
+              liveApiAvailable = false;
+              modeText.textContent = "Interactive Showcase Mode (Offline Ready)";
+            }
+          })
+          .catch(function () {
+            liveApiAvailable = false;
+            modeText.textContent = "Interactive Showcase Mode (Offline Ready)";
+          });
+      }
+
+      function setStep(stepEl, state, lblEl, text) {
+        stepEl.className = "step-item" + (state ? " " + state : "");
+        if (lblEl && text) lblEl.textContent = text;
+      }
+
+      function renderBars(probs) {
+        resBars.innerHTML = "";
+        ["Critical", "High", "Medium", "Low"].forEach(function (tier) {
+          const val = Math.round(((probs && probs[tier]) || 0) * 1000) / 10;
+          const wrap = document.createElement("div");
+          const head = document.createElement("div");
+          head.className = "bar-head";
+          const l = document.createElement("span");
+          l.className = "bar-label";
+          l.textContent = tier;
+          const v = document.createElement("span");
+          v.className = "bar-val";
+          v.textContent = val.toFixed(1) + "%";
+          head.appendChild(l);
+          head.appendChild(v);
+          const track = document.createElement("div");
+          track.className = "bar-track";
+          const fill = document.createElement("div");
+          fill.className = "bar-fill";
+          fill.style.width = val + "%";
+          fill.style.background = TIER_META[tier].bar;
+          track.appendChild(fill);
+          wrap.appendChild(head);
+          wrap.appendChild(track);
+          resBars.appendChild(wrap);
+        });
+        resBars.style.display = "flex";
+      }
+
+      function renderHotlines(severity, contacts) {
+        const list = contacts && contacts.length ? contacts : (severity === "Critical" || severity === "High" ? HOTLINES : []);
+        if (!list.length) {
+          resHotlinesWrap.style.display = "none";
+          return;
+        }
+        resHotlines.innerHTML = "";
+        list.forEach(function (c) {
+          const item = document.createElement("button");
+          item.type = "button";
+          item.className = "hotline-item";
+          const nameSpan = document.createElement("span");
+          nameSpan.textContent = c.name;
+          const numSpan = document.createElement("span");
+          numSpan.className = "hotline-num";
+          numSpan.textContent = c.number;
+          item.appendChild(nameSpan);
+          item.appendChild(numSpan);
+          item.addEventListener("click", function () {
+            if (navigator.clipboard) navigator.clipboard.writeText(c.number).catch(function () {});
+            numSpan.textContent = "คัดลอกแล้ว ✓";
+            setTimeout(function () { numSpan.textContent = c.number; }, 1100);
+          });
+          resHotlines.appendChild(item);
+        });
+        resHotlinesWrap.style.display = "block";
+      }
+
+      function renderManuals(docs) {
+        if (!docs || !docs.length) {
+          resManuals.style.display = "none";
+          return;
+        }
+        resManualsSummary.textContent = "เอกสารอ้างอิงจากคู่มือ FAISS (" + docs.length + " รายการ)";
+        resManualsList.innerHTML = "";
+        docs.forEach(function (d) {
+          const div = document.createElement("div");
+          div.className = "manual-chunk";
+          const title = document.createElement("strong");
+          title.textContent = (d.source || "คู่มือภัยพิบัติ") + (d.page != null ? " (หน้า " + d.page + ")" : "");
+          const p = document.createElement("p");
+          p.style.marginTop = "4px";
+          p.textContent = d.content || "";
+          div.appendChild(title);
+          div.appendChild(p);
+          resManualsList.appendChild(div);
+        });
+        resManuals.style.display = "block";
+      }
+
+      function renderSeverity(tier, latencyText) {
+        const meta = TIER_META[tier] || TIER_META.Low;
+        resBadge.className = "pill " + meta.cls;
+        resBadge.textContent = tier;
+        resTitle.textContent = meta.label;
+        resLatency.textContent = latencyText || "";
+      }
+
+      function findSimulatedScenario(text) {
+        const t = text.trim();
+        const exact = SCENARIOS.find(function (s) { return s.text === t; });
+        if (exact) return exact;
+        const lower = t.toLowerCase();
+        if (/ไม่มีผู้บาดเจ็บ|ข่าวปลอม|ซ้อมหนีไฟ|false alarm|no injuries/.test(lower)) {
+          return SCENARIOS[2];
+        }
+        if (/ในใจ|สอบไฟนอล|งานท่วมหัว|รถติดเหมือน/.test(lower)) {
+          return SCENARIOS[5];
+        }
+        if (/บริจาค|อาสาสมัคร|ถุงยังชีพ|donate|volunteer/.test(lower)) {
+          return SCENARIOS[4];
+        }
+        if (/อุกกาบาต|เขื่อนแตก|สารเคมี|แผ่นดินยุบ|สึนามิ/.test(lower)) {
+          return Object.assign({}, SCENARIOS[0], { text: t });
+        }
+        if (/หายใจไม่ออก/.test(lower)) {
+          return Object.assign({}, SCENARIOS[3], { text: t });
+        }
+        if (/ไฟไหม้|ไฟใหม้|เพลิงไหม้|ควัน|fire|smoke|blaze/.test(lower)) {
+          return Object.assign({}, FIRE_SCENARIO, { text: t });
+        }
+        if (/แผ่นดินไหว|อาคารถล่ม|ถล่ม|ติดอยู่|บาดเจ็บ|เสียชีวิต|earthquake|trapped|collapse/.test(lower)) {
+          return Object.assign({}, SCENARIOS[1], { text: t });
+        }
+        return {
+          text: t,
+          svm_severity: "Low",
+          severity: "Low",
+          severity_overridden: false,
+          low_confidence: true,
+          matched_total: 14,
+          override_reason: "",
+          probabilities: { Critical: 0.05, High: 0.09, Medium: 0.16, Low: 0.70 },
+          advice: "1. สรุปสถานการณ์: ไม่พบสัญญาณภัยพิบัติเร่งด่วนในข้อความ\n2. แนวทางปฏิบัติ: ติดตามข่าวสารจากหน่วยงานที่เกี่ยวข้องตามปกติ (หากต้องการวิเคราะห์ข้อความอิสระแบบ Live Gemini กรุณารัน .\\run.bat)",
+          docs: []
+        };
+      }
+
+      function runSimulated(text, svmOnly, runId) {
+        const sc = findSimulatedScenario(text);
+        resOverride.style.display = "none";
+        resAdvice.style.display = "none";
+        resManuals.style.display = "none";
+        setStep(st1, "active", st1Lbl, "SVM กำลังประเมิน...");
+        setStep(st2, "", st2Lbl, "FAISS ค้นหาคู่มือ");
+        setStep(st3, "", st3Lbl, "Gemini Verifier");
+        stFill.style.width = "18%";
+
+        activeTimers.push(setTimeout(function () {
+          if (runId !== activeRunId) return;
+          setStep(st1, "done", st1Lbl, "SVM (2 ms)");
+          stFill.style.width = svmOnly ? "100%" : "42%";
+          renderSeverity(sc.svm_severity, "2 ms");
+          renderBars(sc.probabilities);
+          renderHotlines(sc.svm_severity, null);
+          if (sc.low_confidence) {
+            resOverride.textContent = "⚠️ SVM ความมั่นใจต่ำ (OOV · matched " + sc.matched_total + " features)" + (svmOnly ? " — แนะนำกดวิเคราะห์เต็มรูปแบบ" : " — กำลังตรวจสอบด้วย Gemini Verifier...");
+            resOverride.style.display = "block";
+          }
+          if (svmOnly) {
+            setStep(st2, "", st2Lbl, "FAISS (ข้าม)");
+            setStep(st3, "", st3Lbl, "Gemini (ข้าม)");
+            return;
+          }
+          setStep(st2, "active", st2Lbl, "FAISS กำลังค้นหา...");
+          activeTimers.push(setTimeout(function () {
+            if (runId !== activeRunId) return;
+            setStep(st2, "done", st2Lbl, "FAISS (" + sc.docs.length + " คู่มือ)");
+            stFill.style.width = "72%";
+            renderManuals(sc.docs);
+            setStep(st3, "active", st3Lbl, "Gemini กำลังตรวจสอบ...");
+            activeTimers.push(setTimeout(function () {
+              if (runId !== activeRunId) return;
+              setStep(st3, "done", st3Lbl, "Gemini เสร็จสิ้น");
+              stFill.style.width = "100%";
+              renderSeverity(sc.severity, "1.1 s (Showcase)");
+              renderHotlines(sc.severity, null);
+              if (sc.severity_overridden) {
+                resOverride.textContent = "ปรับระดับโดย Semantic Verifier: " + sc.svm_severity + " → " + sc.severity + " (" + sc.override_reason + ")";
+                resOverride.style.display = "block";
+              }
+              resAdvice.innerHTML = renderSafeMarkdown(sc.advice);
+              resAdvice.style.display = "block";
+            }, 420));
+          }, 320));
+        }, 180));
+      }
+
+      async function runLive(text, svmOnly, runId, controller) {
+        resOverride.style.display = "none";
+        resAdvice.style.display = "none";
+        resManuals.style.display = "none";
+        setStep(st1, "active", st1Lbl, "SVM กำลังประเมิน...");
+        setStep(st2, "", st2Lbl, "FAISS ค้นหาคู่มือ");
+        setStep(st3, "", st3Lbl, "Gemini Verifier");
+        stFill.style.width = "18%";
+
+        const isCancelled = function () { return runId !== activeRunId || controller.signal.aborted; };
+
+        if (svmOnly) {
+          const r = await fetch(API_BASE + "/api/classify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: text }),
+            signal: controller.signal
+          });
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          const d = await r.json();
+          if (isCancelled()) return;
+          setStep(st1, "done", st1Lbl, "SVM (" + d.latency_ms + " ms)");
+          setStep(st2, "", st2Lbl, "FAISS (ข้าม)");
+          setStep(st3, "", st3Lbl, "Gemini (ข้าม)");
+          stFill.style.width = "100%";
+          renderSeverity(d.severity, d.latency_ms + " ms");
+          renderBars(d.probabilities);
+          renderHotlines(d.severity, d.emergency_contacts);
+          if (d.low_confidence && d.matched_features) {
+            resOverride.textContent = "⚠️ SVM ความมั่นใจต่ำ (OOV · matched " + d.matched_features.total + " features)";
+            resOverride.style.display = "block";
+          }
+          return;
+        }
+
+        const resp = await fetch(API_BASE + "/api/analyze/stream", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+          body: JSON.stringify({ text: text, k: 3 }),
+          signal: controller.signal
+        });
+        if (!resp.ok || !resp.body || typeof resp.body.getReader !== "function") {
+          throw new Error("HTTP " + resp.status);
+        }
+
+        const reader = resp.body.getReader();
+        const dec = new TextDecoder("utf-8");
+        let buf = "";
+        let receivedDone = false;
+        let receivedError = false;
+
+        function handleBlock(block) {
+          const lines = block.split(/\r?\n/);
+          const dataParts = [];
+          lines.forEach(function (ln) {
+            if (ln.startsWith("data:")) dataParts.push(ln.slice(5).trimStart());
+          });
+          if (!dataParts.length) return;
+          let evt;
+          try {
+            evt = JSON.parse(dataParts.join("\n").trim());
+          } catch (e) {
+            return;
+          }
+          if (isCancelled() || !evt || typeof evt !== "object") return;
+
+          if (evt.stage === "svm") {
+            setStep(st1, "done", st1Lbl, "SVM (" + evt.stage_ms + " ms)");
+            setStep(st2, "active", st2Lbl, "FAISS กำลังค้นหา...");
+            stFill.style.width = "40%";
+            renderSeverity(evt.severity, evt.stage_ms + " ms");
+            renderBars(evt.probabilities);
+            renderHotlines(evt.severity, evt.emergency_contacts);
+            if (evt.low_confidence && evt.matched_features) {
+              resOverride.textContent = "⚠️ SVM ความมั่นใจต่ำ (OOV · matched " + evt.matched_features.total + " features)";
+              resOverride.style.display = "block";
+            }
+          } else if (evt.stage === "faiss") {
+            setStep(st2, evt.faiss_ok === false ? "warn" : "done", st2Lbl, "FAISS (" + (evt.retrieved_docs || []).length + " คู่มือ)");
+            setStep(st3, "active", st3Lbl, "Gemini กำลังตรวจสอบ...");
+            stFill.style.width = "72%";
+            renderManuals(evt.retrieved_docs);
+          } else if (evt.stage === "done") {
+            receivedDone = true;
+            setStep(st3, evt.gemini_ok === false ? "warn" : "done", st3Lbl, "Gemini (" + evt.stage_ms + " ms)");
+            stFill.style.width = "100%";
+            renderSeverity(evt.severity, evt.latency_ms + " ms (Live)");
+            renderHotlines(evt.severity, evt.emergency_contacts);
+            if (evt.severity_overridden) {
+              resOverride.textContent = "ปรับระดับโดย Semantic Verifier: " + evt.svm_severity + " → " + evt.severity + (evt.override_reason ? " (" + evt.override_reason + ")" : "");
+              resOverride.style.display = "block";
+            }
+            resAdvice.innerHTML = renderSafeMarkdown(evt.advice || evt.gemini_error || "");
+            resAdvice.style.display = "block";
+            if (!evt.gemini_ok) resManuals.open = true;
+          } else if (evt.stage === "error") {
+            receivedError = true;
+            setStep(st3, "warn", st3Lbl, "เกิดข้อผิดพลาด");
+            resOverride.textContent = "เกิดข้อผิดพลาดระหว่างประมวลผล: " + (evt.detail || "Stream error");
+            resOverride.style.display = "block";
+          }
+        }
+
+        try {
+          while (true) {
+            if (isCancelled()) {
+              try { await reader.cancel(); } catch (e) {}
+              return;
+            }
+            const chunk = await reader.read();
+            if (chunk.done) break;
+            buf += dec.decode(chunk.value, { stream: true });
+            const parts = buf.split(/\r?\n\r?\n/);
+            buf = parts.pop() || "";
+            parts.forEach(handleBlock);
+          }
+          buf += dec.decode();
+          if (buf.trim() && !isCancelled()) handleBlock(buf);
+        } finally {
+          reader.releaseLock();
+        }
+
+        if (!isCancelled() && !receivedDone && !receivedError) {
+          setStep(st3, "warn", st3Lbl, "ขาดการเชื่อมต่อ");
+          resOverride.textContent = "การเชื่อมต่อสตรีมถูกตัดก่อนได้รับผลลัพธ์ครบถ้วน — กรุณากดลองใหม่อีกครั้ง";
+          resOverride.style.display = "block";
+        }
+      }
+
+      function triggerDemo(svmOnly) {
+        const text = inputEl.value.trim();
+        if (!text) return;
+        cancelActiveRun();
+        const runId = activeRunId;
+        if (liveApiAvailable) {
+          const controller = new AbortController();
+          activeAbortController = controller;
+          runLive(text, svmOnly, runId, controller).catch(function (err) {
+            if (runId !== activeRunId || (err && err.name === "AbortError")) return;
+            liveApiAvailable = false;
+            modeText.textContent = "Interactive Showcase Mode (Offline Ready)";
+            runSimulated(text, svmOnly, runId);
+          });
+        } else {
+          runSimulated(text, svmOnly, runId);
+        }
+      }
+
+      document.getElementById("btn-run-demo").addEventListener("click", function () { triggerDemo(false); });
+      document.getElementById("btn-run-svm").addEventListener("click", function () { triggerDemo(true); });
+      document.querySelectorAll(".scenario-chip").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const idx = Number(btn.getAttribute("data-idx"));
+          if (SCENARIOS[idx]) {
+            inputEl.value = SCENARIOS[idx].text;
+            triggerDemo(false);
+          }
+        });
+      });
+
+      // Benchmark Tabs
+      document.querySelectorAll(".tab-btn").forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          const target = tab.getAttribute("data-tab");
+          document.querySelectorAll(".tab-btn").forEach(function (b) {
+            const isActive = b === tab;
+            b.classList.toggle("active", isActive);
+            b.setAttribute("aria-selected", isActive ? "true" : "false");
+          });
+          document.querySelectorAll(".tab-panel").forEach(function (p) { p.classList.toggle("active", p.id === target); });
+        });
+      });
+
+      // Theme & Print
+      const btnTheme = document.getElementById("btn-theme");
+      function syncTheme() {
+        const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+        btnTheme.textContent = isDark ? "โหมดสว่าง" : "โหมดมืด";
+        btnTheme.setAttribute("aria-pressed", isDark ? "true" : "false");
+      }
+      btnTheme.addEventListener("click", function () {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", next);
+        try { localStorage.setItem("disaster-showcase-theme", next); } catch (e) {}
+        syncTheme();
+      });
+      document.getElementById("btn-print").addEventListener("click", function () { window.print(); });
+
+      syncTheme();
+      checkLiveApi().finally(function () {
+        if (activeRunId === 0) {
+          triggerDemo(false);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

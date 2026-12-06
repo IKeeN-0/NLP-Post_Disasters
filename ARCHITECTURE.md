@@ -87,9 +87,10 @@ flowchart TB
 | `GPU_Model_Benchmark_Colab.ipynb` | Notebook พร้อมรันบน Google Colab (T4/L4/A100) เพื่อสร้างผลเปรียบเทียบ `experiments/gpu_benchmark_results.json` |
 | `requirements-gpu.txt` | รายการแพ็กเกจเสริมสำหรับ GPU Benchmark และ LightGBM (`torch`, `transformers`, `xgboost`, `lightgbm`, `accelerate`, `matplotlib`) |
 | `src/emergency_contacts.py` | `THAI_EMERGENCY_CONTACTS`, `get_emergency_contacts_list()`, `get_emergency_contacts()` (`1784`, `1669`, `191`, `199`) |
-| `src/server.py` | FastAPI app ให้บริการ `web/` และ Endpoints (`/api/health`, `/api/examples`, `/api/classify`, `/api/analyze`, `/api/analyze/stream` พร้อม SSE `error` guard) และ Pydantic Validation |
+| `src/server.py` | FastAPI app ให้บริการ `web/`, `PRESENTATION.html` (`/presentation`), CORSMiddleware และ Endpoints (`/api/health`, `/api/examples`, `/api/classify`, `/api/analyze`, `/api/analyze/stream` พร้อม SSE `error` guard) และ Pydantic Validation |
 | `app.py` | CLI Launcher (`uvicorn`) รองรับ Auto-venv Delegation (`.venv`/`venv` ผ่าน `find_spec`), Proxy-bypassed Localhost Health Probe, `--host`, `--port`, `--no-browser`, `--reload` และเปิดเบราว์เซอร์อัตโนมัติ |
 | `web/index.html`, `styles.css`, `app.js` | Custom Web UI (Light/Dark mode, 3-stage SSE Stepper, `AbortController`, SSE `error` handling, auto-expand `#docs-details` เมื่อ Gemini ล้มเหลว, XSS-escaped Markdown, LocalStorage History) |
+| `PRESENTATION.html` | หน้า Interactive Showcase & Benchmark Presentation สำหรับนำเสนอโปรเจกต์ (เปิดได้ทั้งผ่าน `/presentation` และ `file://`) |
 | `tests/*.py` | ชุดทดสอบ Unit Tests (`test_preprocessing`: 5, `test_features`: 3, `test_classifier`: 6, `test_config_and_index`: 8, `test_emergency_contacts`: 3, `test_rag`: 10), API Tests (`test_api`: 15) และ Live Server SIT (`test_sit`: 8) — **รวม 58 tests จาก 8 ไฟล์** |
 
 ---

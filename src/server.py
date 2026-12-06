@@ -6,11 +6,12 @@ import logging
 import os
 import time
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
-from src.config import DEFAULT_TOP_K, MAX_TEXT_LENGTH, WEB_DIR
+from src.config import DEFAULT_TOP_K, MAX_TEXT_LENGTH, PROJECT_ROOT, WEB_DIR
 from src.emergency_contacts import get_emergency_contacts_list
 from src.rag import DisasterAdvisor
 
@@ -118,6 +119,13 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
+
 if WEB_DIR.is_dir():
     app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
 
@@ -154,6 +162,15 @@ def serve_index():
     if not index_path.is_file():
         raise HTTPException(status_code=404, detail="web/index.html not found")
     return FileResponse(str(index_path))
+
+
+@app.get("/presentation")
+def serve_presentation():
+    """Serve the standalone presentation showcase page."""
+    pres_path = PROJECT_ROOT / "PRESENTATION.html"
+    if not pres_path.is_file():
+        raise HTTPException(status_code=404, detail="PRESENTATION.html not found")
+    return FileResponse(str(pres_path))
 
 
 @app.get("/api/health")
